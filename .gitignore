@@ -54,6 +54,18 @@ verify_out*/
 # copy would be a lie about what the account holds.
 /build/bili-listing.txt
 
+# Point-in-time R2 / Bilibili inventory snapshots, deletion plans, and the generated missing-upload
+# report under build/. Like bili-listing.txt, these reflect one live capture and go stale as soon
+# as the next upload or cleanup runs.
+/build/_bili_show_feai.txt
+/build/_r2_delete_plan.json
+/build/bili-entries.json
+/build/bili-parts.json
+/build/r2-live-dirs.txt
+/build/r2-live-inventory.json
+/build/three-way.txt
+/build/未上传清单.md
+
 .idea
 .vscode
 __pycache__/
@@ -68,6 +80,17 @@ __pycache__/
 # tracked; only their output is not.
 /build/bili-covers/
 /.scratch/bili-shots/
+
+# Cover-audit & batch-upload run outputs under .scratch/: downloaded live covers, verification
+# collages/screenshots, and top-level JSON state dumps. Helper scripts under .scratch/ stay
+# committable.
+/.scratch/bili-live-covers/
+/.scratch/online/
+/.scratch/shots/
+/.scratch/verify/
+/.scratch/*.png
+/.scratch/*.jpg
+/.scratch/*.json
 
 .agent-sessions/
 
