@@ -75,6 +75,15 @@ COLLECTIONS = [
     # 稿件 from an earlier manual upload; archive_index finds it by title and appends only the
     # episodes it lacks, instead of creating a second 稿件 for the same collection.
     ("AI 大全栈/AI/Agents底层逻辑", "Agent,大模型,LLM,AI,智能体"),
+    # The four AI courses built through the creator centre in October. They were absent from this
+    # table because they never went through bili_upload -- the 稿件 already existed, so nothing
+    # needed the tags. Listed now (2026-10-29) for two reasons: 项目_LangGraph实现AI漫剧 has a second
+    # batch of episodes to append, and 项目：飞书知识库RAG系统实战 has no 稿件 at all, so it is the
+    # table that decides whether it is uploaded at all.
+    ("AI 大全栈/AI/项目_LangGraph实现AI漫剧", "LangGraph,漫剧,分镜,AI绘画,大模型"),
+    ("AI 大全栈/AI/Agent观测与评估", "Langfuse,Tracing,评估器,回归测试,大模型"),
+    ("AI 大全栈/AI/项目：Agent基础设施建设", "AI网关,AgentSpec,沙箱,MinIO,大模型"),
+    ("AI 大全栈/AI/项目：飞书知识库RAG系统实战", "飞书,RAG,向量检索,Milvus,大模型"),
     ("前端架构课程/CSS企业应用方案", "CSS,Sass,Tailwind,postcss,前端工程化"),
     ("前端架构课程/前端测试框架", "Jest,单元测试,前端,测试,自动化测试"),
     ("前端架构课程/工程管理实战", "monorepo,工程化,包管理,CICD,前端"),
@@ -326,6 +335,11 @@ def main() -> int:
         if mode == "append":
             command += ["--title", title, "--tid", str(TID), "--tag", tags]
         command += ["--extra-fields", WATERMARK_OFF]
+        # 仅自己可见. Without this biliup submits a new 稿件 as public: measured 2026-10-29, the
+        # 飞书知识库RAG系统实战 稿件 came back is_only_self=0 while every 稿件 this account had kept
+        # private reported 1. It cannot be fixed after the fact without the creator centre (the edit
+        # API wants the whole archive payload, parts included), so it has to be set at creation.
+        command += ["--is-only-self", "1"]
         command += [str(p) for p in videos]
 
         print(f"\n=== {mode} {title} ({len(videos)} part(s)) ===", flush=True)

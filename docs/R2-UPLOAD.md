@@ -151,6 +151,46 @@ R2 的出网直连是快的，代理只会更慢。**但别把 `HTTPS_PROXY` 设
 
 ---
 
+## 5.0 ⚠️ R2 绝对不能走本机代理（2026-10-29 实测）
+
+这台机器上有一个系统级 VPN 客户端，把 Windows 的代理设成了 `127.0.0.1:7897`。
+**`HTTP_PROXY` / `HTTPS_PROXY` 环境变量清空是没用的**：botocore 在没有显式配置时调用
+`urllib.request.getproxies()`，它读的是**注册表**里的系统代理。实测：
+
+| 路由 | 速率 | 连接去向 |
+| --- | --- | --- |
+| 走系统代理 | **1.2 MB/s** | 16 条全部到 `127.0.0.1:7897` |
+| `NO_PROXY=*` 直连 | **4.0 MB/s** | 16 条全部到 `172.64.190.1:443`（Cloudflare） |
+
+失败是**静默**的 —— 不报错，只是慢好几倍，读起来像「今天 R2 很慢」。
+所以 `tools/upload_to_r2.py` 在导入时就强制 `os.environ["NO_PROXY"] = "*"`，不指望调用方记得。
+
+排查方法：看连接的**目的地址**，不要看速率。
+
+```powershell
+$pids = (Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
+         Where-Object { $_.CommandLine -match 'upload_to_r2' }).ProcessId
+Get-NetTCPConnection -State Established |
+  Where-Object { $_.OwningProcess -in $pids } | Group-Object RemoteAddress
+```
+
+出现 `127.0.0.1` 就是走了代理。出现 Cloudflare 的地址才是对的。
+
+## 5.0.1 中断是安全的
+
+`r2_upload_all.py` 按**对象内容哈希**比对（`SKIP N already present and identical`），
+所以随时可以停、随时可以接着传：已传的对象跳过，没传的继续，不会重复也不会漏。
+中断一个正在传的多分片对象会在桶里留下未完成的分片（`ListMultipartUploads` 可见，
+占存储但不影响后续上传），下次同一对象会重新传完。
+
+停掉之后想确认「还剩什么」，跑一次 dry run 就够：
+
+```powershell
+python tools/r2_upload_all.py --only "AI 大全栈"
+```
+
+---
+
 ## 5.1 空间：删本地的前提是「两个平台都验过字节」
 
 `tools/verify_and_delete.py` 的判据是**双证据**：R2 侧按上传器自己的规则比 MD5（单段 PUT 比

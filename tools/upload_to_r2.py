@@ -38,6 +38,20 @@ import boto3
 from boto3.s3.transfer import TransferConfig
 from botocore.config import Config
 
+# R2 must not go through the machine's outbound proxy.
+#
+# botocore asks `urllib.request.getproxies()` when its own config says nothing, and on this machine
+# that reads the Windows registry, where the VPN client has set 127.0.0.1:7897. Clearing
+# HTTP_PROXY/HTTPS_PROXY is therefore not enough: measured 2026-10-29, an upload started with those
+# unset still opened all 16 connections to 127.0.0.1:7897 and moved 1.2 MB/s, against 4.0 MB/s once
+# NO_PROXY=* was in the environment. The proxy is not just slower, it is the wrong route -- R2 is
+# reached through it only because the VPN client is a system-wide one.
+#
+# Set here rather than asked of the caller, because the failure is silent: nothing errors, the
+# transfer is merely several times slower, which reads as "R2 is slow today".
+os.environ["NO_PROXY"] = "*"
+os.environ["no_proxy"] = "*"
+
 ACCOUNT_ID = "b48fdde62898699d8398a64c19217cd4"
 CRED_TARGET = "cf-evmedia-r2_{}"
 CRED_READER = pathlib.Path(__file__).resolve().parent.parent / "build" / "CredRead.exe"

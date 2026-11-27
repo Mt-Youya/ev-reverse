@@ -110,13 +110,13 @@ BILI_BY_COLLECTION = {
     "鸿蒙Next课程/鸿蒙认证考试辅导": ["BV1JAaN6bEHp"],
     "前端课程/求职之道极速版": [],
     "前端课程/求职之道常规版": [],
-    "前端架构课程/前端+AI（基础篇）": [],
+    "前端架构课程/前端+AI（基础篇）": ["BV1wBx16NEeq"],
     "前端架构课程/React源码解析": ["BV1Prpb6EE9L"],
     "前端架构课程/vue源码解析(新)": ["BV1LJpb6aEKG"],
-    "前端架构课程/vue源码分析": [],
+    "前端架构课程/vue源码分析": ["BV1hExC6gEDy"],
     "前端架构课程/vue-router源码分析": ["BV1gVpn6eEri"],
-    "前端架构课程/从零实现Coding Agent": [],
-    "前端架构课程/AI平台篇（扣子&Dify）": [],
+    "前端架构课程/从零实现Coding Agent": ["BV1fFxC6pERy"],
+    "前端架构课程/AI平台篇（扣子&Dify）": ["BV1xSxk6FEc2"],
     "前端架构课程/通用组件库开发": ["BV1BopJ6LEij"],
     "前端架构课程/浏览器插件开发": ["BV1QTp86bEz9"],
     "前端架构课程/Recoil源码分析": ["BV1MEpn6cEBP"],
@@ -131,6 +131,9 @@ BILI_BY_COLLECTION = {
     "AI 大全栈/AI/项目_LangGraph实现AI漫剧": ["BV1KApg6hEq7"],
     "AI 大全栈/AI/Agent观测与评估": ["BV1LCpu65EzC"],
     "AI 大全栈/AI/项目：Agent基础设施建设": ["BV1HLpG6cE1F"],
+    # Exported 2026-10-29, no 稿件 yet -- an empty list is the fact "nothing holds these lessons",
+    # and sync_bili_ids fills the id in once the first upload creates one.
+    "AI 大全栈/AI/项目：飞书知识库RAG系统实战": ["BV1Qkxc6XEPB"],
 }
 
 # collection -> R2 prefix. Hand-established from the live bucket and verified by uploading
@@ -241,6 +244,7 @@ R2_BY_COLLECTION = {
     "AI 大全栈/AI/Agent观测与评估": "videos/ai/agent-observability/duyi-edu/",
     "AI 大全栈/AI/项目_LangGraph实现AI漫剧": "videos/ai/langgraph-comic/duyi-edu/",
     "AI 大全栈/AI/项目：Agent基础设施建设": "videos/ai/agent-infrastructure/duyi-edu/",
+    "AI 大全栈/AI/项目：飞书知识库RAG系统实战": "videos/ai/feishu-rag/duyi-edu/",
 }
 
 
@@ -360,7 +364,13 @@ def local_collection(video_path, collection_paths):
             collapsed.append(title)
     for length in range(len(collapsed), 0, -1):
         for start in range(len(collapsed) - length + 1):
-            run = tuple(collapsed[start:start + length])
+            # Normalise before comparing, the same way every other name-to-table lookup does:
+            # the catalog spells one course with an ASCII colon (`项目:LangGraph实现AI漫剧`)
+            # while the tables, the disk and that course's own 稿件 title use the underscore
+            # (`项目_LangGraph实现AI漫剧`). Unnormalised, the course resolved to no collection,
+            # its nine scratch directories read as "no Bilibili 稿件 for this collection", and
+            # 12.75 GB of merged lessons that both platforms held were never freed.
+            run = tuple(path_key(title) for title in collapsed[start:start + length])
             if run in collection_paths:
                 return "/".join(run)
     return None
