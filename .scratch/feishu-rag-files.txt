@@ -1,0 +1,23 @@
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\01. 必看导言.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\02. RAG系统概览.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\03. RAG完整流程.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\04. 索引流水线.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\05. 飞书开放平台.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\06. 飞书公开API.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\07. 数据归一化.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\08. 构建飞书文档树.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\09. 文档图片的处理.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\10. OCR提取文字.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\11. 使用视觉模型提取图片信息.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\12. 文档结构化切片.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\13. 精细化切片.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\14. Document Loader.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\15. langchain切片工具.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\16. Embedding模型选型.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\17. 创建Embedding模型.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\18. Milvus环境搭建.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\19. Milvus DDL.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\20. Milvus DML.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\21. Milvus DQL.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\22. Attu使用技巧.mp4
+D:\Codes\github\ev-reverse\verify_fresh\out\AI 大全栈\AI\项目：飞书知识库RAG系统实战\23. 分析器.mp4

@@ -25,7 +25,7 @@
 # spellings select the same cards; without it the -File form silently matched nothing and
 # the script reported success having generated no art.
 
-param([string[]]$Key)
+param([string[]]$Key, [int]$Parallel = 4)
 
 $Key = @($Key | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { $_.Trim() })
 
@@ -84,6 +84,59 @@ STRICT: absolutely no text, no letters, no numbers, no symbols, no logos, no wat
 Output a single image.
 '@
 
+# Which model to ask. `codex debug models` is the CLI's own catalogue, so the list is whatever the
+# installed CLI knows about -- it is not a list written here. Two things it does not tell us:
+# whether this account may use a given slug (gpt-5.5 was listed with visibility "list" and the API
+# still answered model_not_found, "not supported when using Codex with a ChatGPT account"), and that
+# is exactly the failure this block exists to absorb. So: read the catalogue, try candidates in the
+# CLI's own priority order, keep the first that answers, and cache it so later runs do not pay for
+# the probe again.
+$modelCache = Join-Path $root 'build/covers/model.txt'
+$model = $null
+if (Test-Path $modelCache) {
+  $cached = (Get-Content $modelCache -Raw).Trim()
+  if ($cached) { $model = $cached; Write-Output "model   : $model (cached)" }
+}
+if (-not $model) {
+  $catalogue = $null
+  try {
+    $raw = & codex debug models 2>$null | Out-String
+    $from = $raw.IndexOf('{')
+    if ($from -ge 0) {
+      $catalogue = ($raw.Substring($from)) | ConvertFrom-Json
+    }
+  } catch { }
+  $candidates = @()
+  if ($catalogue -and $catalogue.models) {
+    $candidates = @($catalogue.models |
+      Where-Object { $_.visibility -eq 'list' -and $_.slug -ne 'codex-auto-review' } |
+      Sort-Object { $_.priority } |
+      ForEach-Object { $_.slug })
+  }
+  if (-not $candidates) {
+    Write-Output 'model   : no catalogue; falling back to a fixed list'
+    $candidates = @('gpt-5.4', 'gpt-5.3-codex', 'gpt-5.2')
+  }
+  Write-Output "model   : probing $($candidates -join ', ')"
+  foreach ($candidate in $candidates) {
+    $probe = Join-Path $logDir "probe-$candidate.log"
+    'Reply with the single word ok.' | & codex exec --skip-git-repo-check -C $root `
+      -m $candidate -c model_reasoning_effort='"low"' - *> $probe
+    if ($LASTEXITCODE -eq 0 -and -not (Select-String -Path $probe -Pattern 'model_not_found|not supported' -ErrorAction SilentlyContinue)) {
+      $model = $candidate
+      break
+    }
+    Write-Output "model   : $candidate unavailable"
+  }
+  if (-not $model) {
+    Write-Output 'model   : every candidate was rejected; see build/covers/logs/probe-*.log'
+    exit 1
+  }
+  New-Item -ItemType Directory -Force -Path (Split-Path $modelCache) | Out-Null
+  $model | Set-Content -Path $modelCache -Encoding UTF8 -NoNewline
+  Write-Output "model   : $model (probed)"
+}
+
 $targets = @($cards | Where-Object { -not $Key -or $Key -contains $_.key })
 if (-not $targets) {
   $known = ($cards | ForEach-Object { $_.key }) -join ', '
@@ -92,20 +145,20 @@ if (-not $targets) {
   exit 1
 }
 
-foreach ($card in $targets) {
-  $target = Join-Path $bgDir "$($card.key).png"
-  if (Test-Path $target) { Write-Output "SKIP $($card.key) (exists)"; continue }
-
-  $ok = $false
-  for ($attempt = 1; $attempt -le 3 -and -not $ok; $attempt++) {
+# One card's work. It is a job body rather than inline code because the cards are independent and
+# each one's cost is dominated by waiting on the Codex CLI, so they overlap almost perfectly.
+# Attribution stays on the printed session id, which is what makes that safe: two runs finishing at
+# the same moment still copy their own picture.
+$worker = {
+  param($key, $prompt, $target, $logDir, $genRoot, $model, $root)
+  for ($attempt = 1; $attempt -le 3; $attempt++) {
     $before = @{}
     Get-ChildItem $genRoot -Recurse -File -ErrorAction SilentlyContinue |
       ForEach-Object { $before[$_.FullName] = $true }
     $started = Get-Date
 
-    $prompt = "$style`nSCENE: $($card.bg.scene).`nPALETTE: $($card.bg.palette), dark background."
-    $log = Join-Path $logDir "codex-$($card.key)-$attempt.log"
-    $prompt | & codex exec --skip-git-repo-check -C $root -m gpt-5.5 `
+    $log = Join-Path $logDir "codex-$key-$attempt.log"
+    $prompt | & codex exec --skip-git-repo-check -C $root -m $model `
       -c model_reasoning_effort='"low"' - *> $log
 
     $img = $null
@@ -125,12 +178,41 @@ foreach ($card in $targets) {
 
     if ($img) {
       Copy-Item $img.FullName $target -Force
-      Write-Output "OK   $($card.key) <- $($img.Name)"
-      $ok = $true
-    } else {
-      Write-Output "MISS $($card.key) attempt $attempt (see $log)"
+      return "OK   $key <- $($img.Name)"
     }
+    Write-Output "MISS $key attempt $attempt (see $log)"
   }
-  if (-not $ok) { Write-Output "FAIL $($card.key)" }
+  return "FAIL $key"
+}
+
+function Receive-Finished($jobs) {
+  foreach ($job in $jobs) {
+    Receive-Job $job -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_ }
+    Remove-Job $job -Force -ErrorAction SilentlyContinue
+  }
+}
+
+$running = @()
+foreach ($card in $targets) {
+  $target = Join-Path $bgDir "$($card.key).png"
+  if (Test-Path $target) { Write-Output "SKIP $($card.key) (exists)"; continue }
+
+  while (@($running | Where-Object { $_.State -eq 'Running' }).Count -ge $Parallel) {
+    $finished = @($running | Where-Object { $_.State -ne 'Running' })
+    if (-not $finished) { Start-Sleep -Milliseconds 400; continue }
+    Receive-Finished $finished
+    $running = @($running | Where-Object { $_.State -eq 'Running' })
+  }
+
+  $prompt = "$style`nSCENE: $($card.bg.scene).`nPALETTE: $($card.bg.palette), dark background."
+  $running += Start-Job -ScriptBlock $worker -Name $card.key `
+    -ArgumentList $card.key, $prompt, $target, $logDir, $genRoot, $model, $root
+}
+
+while ($running.Count -gt 0) {
+  $finished = @($running | Where-Object { $_.State -ne 'Running' })
+  if (-not $finished) { Start-Sleep -Milliseconds 400; continue }
+  Receive-Finished $finished
+  $running = @($running | Where-Object { $_.State -eq 'Running' })
 }
 Write-Output 'backgrounds done'

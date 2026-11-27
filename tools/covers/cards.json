@@ -1534,6 +1534,27 @@
         "scene": "an isometric infrastructure blueprint: a gateway routing traffic into sealed sandbox cells, artefact crates carried to a storage vault",
         "palette": "slate blue and lime"
       }
+    },
+    {
+      "key": "feishu-rag",
+      "out": "AI 大全栈/AI/项目：飞书知识库RAG系统实战",
+      "title": "飞书知识库 RAG 系统实战",
+      "en": "FEISHU KNOWLEDGE BASE RAG",
+      "tags": [
+        "飞书开放平台",
+        "文档树",
+        "结构化切片",
+        "Milvus"
+      ],
+      "epLabel": "SERIES / 23 EPISODES",
+      "ghost": "23",
+      "eyebrow": "AI 全栈 · 视频课程",
+      "footerLeft": "共 23 集 · 总时长 9 小时 42 分",
+      "footerRight": "飞书知识库 RAG 系统实战",
+      "bg": {
+        "scene": "a knowledge base opening on the right: document cards streaming out of a chat workspace into a glowing vector index, a few query dots lighting up the matching cards",
+        "palette": "cyan and indigo"
+      }
     }
   ]
 }
