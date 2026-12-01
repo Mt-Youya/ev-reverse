@@ -1555,6 +1555,27 @@
         "scene": "a knowledge base opening on the right: document cards streaming out of a chat workspace into a glowing vector index, a few query dots lighting up the matching cards",
         "palette": "cyan and indigo"
       }
+    },
+    {
+      "key": "short-video",
+      "out": "AI 大全栈/AI/项目：AI 短视频工作流",
+      "title": "AI 短视频工作流",
+      "en": "PROMPT TO FINISHED VIDEO",
+      "tags": [
+        "LangGraph",
+        "DeepAgent",
+        "Agent Server",
+        "沙箱渲染"
+      ],
+      "epLabel": "SERIES / 28 EPISODES",
+      "ghost": "28",
+      "eyebrow": "AI 全栈 · 视频课程",
+      "footerLeft": "共 28 集 · 总时长 17 小时 03 分",
+      "footerRight": "AI 短视频工作流",
+      "bg": {
+        "scene": "an automated video pipeline seen in 3D: a script page flowing into a storyboard grid whose frames assemble along a glowing timeline into a rendered short-video reel",
+        "palette": "magenta and slate blue"
+      }
     }
   ]
 }

@@ -134,6 +134,10 @@ BILI_BY_COLLECTION = {
     # Exported 2026-10-29, no 稿件 yet -- an empty list is the fact "nothing holds these lessons",
     # and sync_bili_ids fills the id in once the first upload creates one.
     "AI 大全栈/AI/项目：飞书知识库RAG系统实战": ["BV1Qkxc6XEPB"],
+    # Exported 2026-11-27 with no 稿件 and no entry here, so both the uploader and the cleaner
+    # were blind to it. Empty list = "nothing holds these lessons"; bili_upload creates the
+    # private submission on its next pass and sync_bili_ids records the BV.
+    "AI 大全栈/AI/项目：AI 短视频工作流": [],
 }
 
 # collection -> R2 prefix. Hand-established from the live bucket and verified by uploading
@@ -245,6 +249,9 @@ R2_BY_COLLECTION = {
     "AI 大全栈/AI/项目_LangGraph实现AI漫剧": "videos/ai/langgraph-comic/duyi-edu/",
     "AI 大全栈/AI/项目：Agent基础设施建设": "videos/ai/agent-infrastructure/duyi-edu/",
     "AI 大全栈/AI/项目：飞书知识库RAG系统实战": "videos/ai/feishu-rag/duyi-edu/",
+    # Exported 2026-11-27; its titles match nothing in the bucket (checked by normalized title
+    # against the full key listing), so the prefix is chosen by convention, not by intersection.
+    "AI 大全栈/AI/项目：AI 短视频工作流": "videos/ai/short-video/duyi-edu/",
 }
 
 

@@ -84,6 +84,10 @@ COLLECTIONS = [
     ("AI 大全栈/AI/Agent观测与评估", "Langfuse,Tracing,评估器,回归测试,大模型"),
     ("AI 大全栈/AI/项目：Agent基础设施建设", "AI网关,AgentSpec,沙箱,MinIO,大模型"),
     ("AI 大全栈/AI/项目：飞书知识库RAG系统实战", "飞书,RAG,向量检索,Milvus,大模型"),
+    # Exported 2026-11-27 and absent from this table until now, so the uploader never saw it: the
+    # 28 episodes sat on disk with no 稿件 and nothing would ever have moved them. It has no 稿件
+    # yet, so archive_index finds nothing and the first pass creates a private 28-part submission.
+    ("AI 大全栈/AI/项目：AI 短视频工作流", "短视频,AI,工作流,大模型,项目实战"),
     ("前端架构课程/CSS企业应用方案", "CSS,Sass,Tailwind,postcss,前端工程化"),
     ("前端架构课程/前端测试框架", "Jest,单元测试,前端,测试,自动化测试"),
     ("前端架构课程/工程管理实战", "monorepo,工程化,包管理,CICD,前端"),
