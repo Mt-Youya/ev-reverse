@@ -28,6 +28,7 @@ import argparse
 import hashlib
 import os
 import pathlib
+import socket
 import subprocess
 import sys
 import threading
@@ -38,19 +39,45 @@ import boto3
 from boto3.s3.transfer import TransferConfig
 from botocore.config import Config
 
-# R2 must not go through the machine's outbound proxy.
+# R2 routing. The fast route has flipped once already, so measure before trusting it.
 #
 # botocore asks `urllib.request.getproxies()` when its own config says nothing, and on this machine
-# that reads the Windows registry, where the VPN client has set 127.0.0.1:7897. Clearing
-# HTTP_PROXY/HTTPS_PROXY is therefore not enough: measured 2026-10-29, an upload started with those
-# unset still opened all 16 connections to 127.0.0.1:7897 and moved 1.2 MB/s, against 4.0 MB/s once
-# NO_PROXY=* was in the environment. The proxy is not just slower, it is the wrong route -- R2 is
-# reached through it only because the VPN client is a system-wide one.
+# that reads the Windows registry, where the VPN client has set 127.0.0.1:7897 -- so both the proxy
+# and direct routes are reachable with no environment variable set.
 #
-# Set here rather than asked of the caller, because the failure is silent: nothing errors, the
-# transfer is merely several times slower, which reads as "R2 is slow today".
-os.environ["NO_PROXY"] = "*"
-os.environ["no_proxy"] = "*"
+#   measured 2026-10-29: proxy 1.2 MB/s, direct 4.0 MB/s            (NO_PROXY=* won)
+#   measured 2026-12-02: proxy 0.90-1.10 MB/s, direct 0.26-0.60 MB/s (proxy wins ~3x; eight
+#   parallel objects through the proxy still topped out at 1.10, so the path is the ceiling now)
+#
+# `R2_PROXY` picks the route explicitly (`direct`, or a proxy URL); unset means "use the local proxy
+# when it is listening, otherwise go direct". Benchmark probes live in %TEMP%\r2speed*.py.
+LOCAL_PROXY = "http://127.0.0.1:7897"
+
+
+def _proxy_listening() -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", 7897), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
+def configure_route() -> str:
+    """Point botocore at the proxy or at the direct route; return a short description."""
+    choice = os.environ.get("R2_PROXY", "").strip()
+    if not choice:
+        choice = LOCAL_PROXY if _proxy_listening() else "direct"
+    if choice.lower() == "direct":
+        os.environ["NO_PROXY"] = "*"
+        os.environ["no_proxy"] = "*"
+        for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+            os.environ.pop(name, None)
+        return "direct"
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+        os.environ[name] = choice
+    os.environ.pop("NO_PROXY", None)
+    os.environ.pop("no_proxy", None)
+    return f"proxy {choice}"
 
 ACCOUNT_ID = "b48fdde62898699d8398a64c19217cd4"
 CRED_TARGET = "cf-evmedia-r2_{}"
@@ -100,6 +127,7 @@ def credentials() -> dict:
 
 
 def client(creds: dict):
+    configure_route()
     return boto3.client(
         "s3",
         endpoint_url=f"https://{creds['account']}.r2.cloudflarestorage.com",
@@ -195,7 +223,8 @@ def main() -> int:
     total_bytes = sum(p.stat().st_size for p in files)
     print(f"local: {len(files)} file(s), {total_bytes / 1024 / MIB:.2f} GB under {args.local}")
     print(f"target: s3://{args.bucket}/{args.exact_key or prefix}")
-    print(f"mode: {'UPLOAD' if args.apply else 'dry run (pass --apply to upload)'}\n")
+    print(f"mode: {'UPLOAD' if args.apply else 'dry run (pass --apply to upload)'}")
+    print(f"route: {configure_route()}\n")
 
     s3 = client(credentials())
     remote = list_remote(s3, args.bucket, prefix)

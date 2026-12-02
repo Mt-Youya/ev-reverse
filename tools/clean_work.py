@@ -137,7 +137,7 @@ BILI_BY_COLLECTION = {
     # Exported 2026-11-27 with no 稿件 and no entry here, so both the uploader and the cleaner
     # were blind to it. Empty list = "nothing holds these lessons"; bili_upload creates the
     # private submission on its next pass and sync_bili_ids records the BV.
-    "AI 大全栈/AI/项目：AI 短视频工作流": [],
+    "AI 大全栈/AI/项目：AI 短视频工作流": ["BV1Kr1CzPE74"],
 }
 
 # collection -> R2 prefix. Hand-established from the live bucket and verified by uploading
