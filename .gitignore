@@ -44,6 +44,7 @@ verify_out*/
 /build/CredRead.exe
 /build/frames/
 /build/*.png
+/build/*.log
 
 # Collection posters: the rendered output, the art generated for it, and the HTML the browser was
 # pointed at. `tools/covers/` holds the sources and `cards.json` holds the words.
