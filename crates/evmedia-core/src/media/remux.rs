@@ -45,13 +45,20 @@ pub fn remux_mp4(ts: &Path, mp4: &Path, reporter: &Reporter) -> Result<RemuxOutc
             true
         }
         Ok(status) => {
-            reporter.info(format!("ffmpeg exited with {status}; the merged .ts is still usable"));
+            reporter.info(format!(
+                "ffmpeg exited with {status}; the merged .ts is still usable"
+            ));
             false
         }
         Err(error) => {
-            reporter.info(format!("could not run ffmpeg ({error}); the merged .ts is still usable"));
+            reporter.info(format!(
+                "could not run ffmpeg ({error}); the merged .ts is still usable"
+            ));
             false
         }
     };
-    Ok(RemuxOutcome { path: mp4.to_path_buf(), ok })
+    Ok(RemuxOutcome {
+        path: mp4.to_path_buf(),
+        ok,
+    })
 }

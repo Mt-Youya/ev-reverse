@@ -49,7 +49,9 @@ impl Playhead for FakePlayhead {
             return;
         }
         let shift = self.per_press * count as i64 * if back { -1 } else { 1 };
-        let Some((low, high)) = self.window.get() else { return };
+        let Some((low, high)) = self.window.get() else {
+            return;
+        };
         let moved = |value: u32| (value as i64 + shift).max(0) as u32;
         self.window.set(Some((moved(low), moved(high))));
     }
@@ -67,14 +69,21 @@ fn seek(playhead: &FakePlayhead, target: u32) -> bool {
 fn a_target_already_inside_the_window_is_not_sought() {
     let playhead = FakePlayhead::new(10, 14);
     assert!(seek(&playhead, 12));
-    assert!(playhead.steps().is_empty(), "arriving already, it must not post a single key");
+    assert!(
+        playhead.steps().is_empty(),
+        "arriving already, it must not post a single key"
+    );
 }
 
 #[test]
 fn a_target_ahead_of_the_window_is_walked_forward_to() {
     let playhead = FakePlayhead::new(10, 14);
     assert!(seek(&playhead, 30));
-    assert_eq!(playhead.steps(), vec![(false, 16)], "the distance is 16 and one press moves 1");
+    assert_eq!(
+        playhead.steps(),
+        vec![(false, 16)],
+        "the distance is 16 and one press moves 1"
+    );
     assert!(playhead.at().0 <= 30 && 30 <= playhead.at().1);
 }
 
@@ -90,7 +99,10 @@ fn a_target_behind_the_window_is_walked_back_to() {
 fn a_far_target_converges_over_several_rounds() {
     let playhead = FakePlayhead::new(0, 4);
     assert!(seek(&playhead, 1000));
-    assert!(playhead.steps().len() > 1, "a target beyond one batch has to take more than one");
+    assert!(
+        playhead.steps().len() > 1,
+        "a target beyond one batch has to take more than one"
+    );
     assert!(playhead.at().0 <= 1000 && 1000 <= playhead.at().1);
 }
 
@@ -98,9 +110,16 @@ fn a_far_target_converges_over_several_rounds() {
 /// overshot again — this is the part of the loop that corrects its own estimate.
 #[test]
 fn an_overshoot_is_corrected_rather_than_repeated() {
-    let playhead = FakePlayhead { per_press: 5, ..FakePlayhead::new(0, 4) };
+    let playhead = FakePlayhead {
+        per_press: 5,
+        ..FakePlayhead::new(0, 4)
+    };
     assert!(seek(&playhead, 100));
-    assert_eq!(playhead.steps().len(), 2, "one to overshoot, one to come back");
+    assert_eq!(
+        playhead.steps().len(),
+        2,
+        "one to overshoot, one to come back"
+    );
     assert!(playhead.at().0 <= 100 && 100 <= playhead.at().1);
 }
 
@@ -108,14 +127,24 @@ fn an_overshoot_is_corrected_rather_than_repeated() {
 /// instead of firing keys forever.
 #[test]
 fn seek_keys_that_do_nothing_are_reported_rather_than_retried() {
-    let playhead = FakePlayhead { stuck: true, ..FakePlayhead::new(10, 14) };
+    let playhead = FakePlayhead {
+        stuck: true,
+        ..FakePlayhead::new(10, 14)
+    };
     assert!(!seek(&playhead, 30));
-    assert_eq!(playhead.steps().len(), 1, "an unbound seek must be tried once, not repeatedly");
+    assert_eq!(
+        playhead.steps().len(),
+        1,
+        "an unbound seek must be tried once, not repeatedly"
+    );
 }
 
 #[test]
 fn a_player_holding_nothing_cannot_be_sought() {
-    let playhead = FakePlayhead { window: Cell::new(None), ..FakePlayhead::new(0, 0) };
+    let playhead = FakePlayhead {
+        window: Cell::new(None),
+        ..FakePlayhead::new(0, 0)
+    };
     assert!(!seek(&playhead, 30));
     assert!(playhead.steps().is_empty());
 }

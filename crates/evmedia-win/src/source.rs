@@ -17,7 +17,9 @@ pub struct WinSource {
 
 impl WinSource {
     pub fn open(pid: u32) -> Result<Self> {
-        Ok(Self { player: Player::open(pid)? })
+        Ok(Self {
+            player: Player::open(pid)?,
+        })
     }
 
     pub fn player(&self) -> &Player {
@@ -70,7 +72,11 @@ impl Playhead for WinSource {
         let Some(hwnd) = playhead::player_window(self.player.pid()) else {
             return;
         };
-        let key = if back { playhead::STEP_BACK } else { playhead::STEP_FORWARD };
+        let key = if back {
+            playhead::STEP_BACK
+        } else {
+            playhead::STEP_FORWARD
+        };
         playhead::post_key(hwnd, key, count, gap);
     }
 }

@@ -11,7 +11,10 @@ use std::{
     collections::{BTreeMap, HashMap},
     io::{Read, Write},
     path::Path,
-    sync::{atomic::{AtomicUsize, Ordering}, mpsc},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
 };
 
 #[derive(Debug, Deserialize)]
@@ -100,7 +103,11 @@ pub fn build_manifest_of(
     }
 
     found.sort_by_key(|(index, _, _)| *index);
-    if found.iter().enumerate().any(|(position, (index, _, _))| *index != position as u32) {
+    if found
+        .iter()
+        .enumerate()
+        .any(|(position, (index, _, _))| *index != position as u32)
+    {
         bail!("segment indexes are not a contiguous 0..n range; the lesson is not fully decrypted");
     }
 
@@ -115,20 +122,29 @@ pub fn build_manifest_of(
             file,
         });
     }
-    Ok(CaptureManifest { tool: tool.to_string(), segment_count: segments.len(), segments })
+    Ok(CaptureManifest {
+        tool: tool.to_string(),
+        segment_count: segments.len(),
+        segments,
+    })
 }
 
 /// Read one segment's encrypted bytes out of a directory or a ZIP.
 pub fn find_input_bytes(input: &Path, name: &str) -> Result<Vec<u8>> {
     if input.is_dir() {
-        return std::fs::read(input.join(name)).map_err(|error| anyhow!("read segment {name}: {error}"));
+        return std::fs::read(input.join(name))
+            .map_err(|error| anyhow!("read segment {name}: {error}"));
     }
     let file = std::fs::File::open(input)?;
     let mut archive = zip::ZipArchive::new(file)?;
     let mut found = None;
     for index in 0..archive.len() {
         let mut member = archive.by_index(index)?;
-        if Path::new(member.name()).file_name().and_then(|value| value.to_str()) != Some(name) {
+        if Path::new(member.name())
+            .file_name()
+            .and_then(|value| value.to_str())
+            != Some(name)
+        {
             continue;
         }
         if found.is_some() {
@@ -142,20 +158,24 @@ pub fn find_input_bytes(input: &Path, name: &str) -> Result<Vec<u8>> {
 }
 
 pub fn decode_segment(data: &[u8], item: &EvSegment) -> Result<Vec<u8>> {
-    if data.is_empty() || data.len() % 16 != 0 {
+    if data.is_empty() || !data.len().is_multiple_of(16) {
         bail!("{} is incomplete", item.file);
     }
     if sha256_hex(data) != item.encrypted_sha256.to_lowercase() {
         bail!("{} fingerprint mismatch", item.file);
     }
-    let key = key_from_hex(&item.key_hex).map_err(|_| anyhow!("{} has invalid key material", item.file))?;
-    let mask =
-        mask_from_hex(&item.xor_mask_hex).map_err(|_| anyhow!("{} has invalid key material", item.file))?;
+    let key = key_from_hex(&item.key_hex)
+        .map_err(|_| anyhow!("{} has invalid key material", item.file))?;
+    let mask = mask_from_hex(&item.xor_mask_hex)
+        .map_err(|_| anyhow!("{} has invalid key material", item.file))?;
     let buffer = decrypt(data, &key, &mask, &item.file)?;
     // Stricter than the live path, and on purpose: a manifest came with a recorded fingerprint,
     // so a bad adaptation-field control is a real corruption signal here. Moving this into
     // `crypto::decrypt` would start rejecting segments the live path accepts today.
-    if (0..buffer.len()).step_by(188).any(|index| ((buffer[index + 3] >> 4) & 3) == 0) {
+    if (0..buffer.len())
+        .step_by(188)
+        .any(|index| ((buffer[index + 3] >> 4) & 3) == 0)
+    {
         bail!("{} has an invalid TS packet", item.file);
     }
     Ok(buffer)
@@ -191,8 +211,15 @@ pub fn list_input_names(input: &Path) -> Result<Vec<String>> {
     Ok(names)
 }
 
-pub fn decode_ev(input: &Path, manifest: EvManifest, output: &Path, reporter: &Reporter) -> Result<()> {
-    let jobs = std::thread::available_parallelism().map(|count| count.get()).unwrap_or(1);
+pub fn decode_ev(
+    input: &Path,
+    manifest: EvManifest,
+    output: &Path,
+    reporter: &Reporter,
+) -> Result<()> {
+    let jobs = std::thread::available_parallelism()
+        .map(|count| count.get())
+        .unwrap_or(1);
     decode_ev_parallel(input, manifest, output, jobs, reporter)
 }
 
@@ -205,12 +232,19 @@ pub fn decode_ev_parallel(
     jobs: usize,
     reporter: &Reporter,
 ) -> Result<()> {
-    if !manifest.tool.contains("EVPlayer2 5.0.5") && manifest.variant != "xor16_then_aes256ecb_hash_padding" {
+    if !manifest.tool.contains("EVPlayer2 5.0.5")
+        && manifest.variant != "xor16_then_aes256ecb_hash_padding"
+    {
         bail!("manifest is not from a supported EVPlayer2 5.0.5 collector");
     }
     let mut items = manifest.segments;
     items.sort_by_key(|item| item.index);
-    if items.is_empty() || items.iter().enumerate().any(|(index, item)| item.index != index as u32) {
+    if items.is_empty()
+        || items
+            .iter()
+            .enumerate()
+            .any(|(index, item)| item.index != index as u32)
+    {
         bail!("manifest indexes are incomplete");
     }
     if output.exists() {
@@ -220,10 +254,19 @@ pub fn decode_ev_parallel(
         std::fs::create_dir_all(parent)?;
     }
     let partial = output.with_extension("partial");
+    struct PartialCleanup(std::path::PathBuf, bool);
+    impl Drop for PartialCleanup {
+        fn drop(&mut self) {
+            if !self.1 {
+                let _ = std::fs::remove_file(&self.0);
+            }
+        }
+    }
     let mut destination = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&partial)?;
+    let mut cleanup = PartialCleanup(partial.clone(), false);
     let workers = jobs.max(1).min(items.len());
     let next = AtomicUsize::new(0);
     let (sender, receiver) = mpsc::sync_channel(workers);
@@ -266,7 +309,9 @@ pub fn decode_ev_parallel(
         Ok(())
     })?;
     destination.flush()?;
-    std::fs::rename(partial, output)?;
+    drop(destination);
+    std::fs::rename(&partial, output)?;
+    cleanup.1 = true;
     reporter.info(format!(
         "Decoded {} verified segments to {}",
         items.len(),

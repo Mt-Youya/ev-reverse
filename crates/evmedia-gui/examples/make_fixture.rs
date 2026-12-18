@@ -17,18 +17,34 @@ fn escape(value: &str) -> String {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let root =
-        PathBuf::from(args.next().expect("usage: make_fixture <root> [videos] [pre-exported]"));
-    let wanted: usize = args.next().and_then(|value| value.parse().ok()).unwrap_or(12);
-    let pre_exported: usize = args.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+    let root = PathBuf::from(
+        args.next()
+            .expect("usage: make_fixture <root> [videos] [pre-exported]"),
+    );
+    let wanted: usize = args
+        .next()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(12);
+    let pre_exported: usize = args
+        .next()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
 
     // The shape the real catalog has: each root holds a folder whose name repeats the root's, and
     // each course holds a folder repeating the course's own name. That nesting is what the path
     // builder has to fold away, so a fixture without it would test nothing.
     let courses: [(&str, i64, &[&str]); 3] = [
-        ("Course A (React)", 315187, &["01. Getting started", "02. Hooks"]),
+        (
+            "Course A (React)",
+            315187,
+            &["01. Getting started", "02. Hooks"],
+        ),
         ("Course B (uni-app)", 315188, &["01. Basics"]),
-        ("Course C (algorithms)", 315189, &["01. Arrays", "02. Sorting"]),
+        (
+            "Course C (algorithms)",
+            315189,
+            &["01. Arrays", "02. Sorting"],
+        ),
     ];
 
     // Built as vectors and joined: hand-concatenated JSON with trailing commas is invalid, and "the
@@ -83,7 +99,10 @@ fn main() {
         ));
     }
 
-    let catalog = format!(r#"{{"title":"account 119354","roots":[{}]}}"#, roots.join(","));
+    let catalog = format!(
+        r#"{{"title":"account 119354","roots":[{}]}}"#,
+        roots.join(",")
+    );
     // The CLI writes `catalog.json` and `index.json` at the output root, and the window reads them
     // from there. Writing them anywhere else made this fixture stop matching the product.
     std::fs::create_dir_all(&root).expect("create the export root");
@@ -97,7 +116,10 @@ fn main() {
     )
     .expect("write session.json");
 
-    println!("{written} videos written to {}", root.join("catalog.json").display());
+    println!(
+        "{written} videos written to {}",
+        root.join("catalog.json").display()
+    );
 
     // Pre-existing outputs, so a verification run can see the "skipped" path as well as "done". The
     // path mirrors what the window plans, including the folded-away repeated level.
@@ -105,11 +127,7 @@ fn main() {
         let (name, _, chapters) = courses[courses.len() - 1];
         let chapter = chapters[0];
         let title = format!("0{index}. {chapter} lesson.mp4");
-        let path = root
-            .join("out")
-            .join(name)
-            .join(chapter)
-            .join(&title);
+        let path = root.join("out").join(name).join(chapter).join(&title);
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }

@@ -36,8 +36,15 @@ fn a_gap_behind_the_playhead_makes_the_loop_move_the_playhead_onto_it() {
     grab::run(&fixture, &opts, &Reporter::silent()).unwrap();
 
     let (low, high) = fixture.window_at();
-    assert!(low <= 3 && 3 <= high, "the playhead must end up covering the gap, not {low}..{high}");
-    assert_eq!(fixture.steps(), vec![(false, 3)], "three segments forward, one press each");
+    assert!(
+        low <= 3 && 3 <= high,
+        "the playhead must end up covering the gap, not {low}..{high}"
+    );
+    assert_eq!(
+        fixture.steps(),
+        vec![(false, 3)],
+        "three segments forward, one press each"
+    );
     assert_eq!(
         std::fs::read(output.join("lesson.ts")).expect("lesson.ts"),
         plains.concat(),
@@ -60,8 +67,16 @@ fn a_source_that_cannot_seek_is_asked_once_and_then_left_alone() {
     opts.idle_limit = 40;
     grab::run(&fixture, &opts, &Reporter::silent()).unwrap();
 
-    assert_eq!(fixture.steps().len(), 1, "an unbound seek must be tried once, not repeatedly");
-    assert_eq!(fixture.window_at(), (0, 0), "and the playhead must not have moved");
+    assert_eq!(
+        fixture.steps().len(),
+        1,
+        "an unbound seek must be tried once, not repeatedly"
+    );
+    assert_eq!(
+        fixture.window_at(),
+        (0, 0),
+        "and the playhead must not have moved"
+    );
     assert!(output.join("lesson.partial.ts").exists());
 }
 
@@ -82,8 +97,15 @@ fn a_sweep_that_never_helps_gives_up_rather_than_looping_forever() {
     let started = std::time::Instant::now();
     grab::run(&fixture, &opts, &Reporter::silent()).unwrap();
 
-    assert!(started.elapsed() < Duration::from_secs(10), "the sweep must be bounded");
-    assert_eq!(fixture.steps().len(), 1, "and the playhead must not be walked over and over");
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "the sweep must be bounded"
+    );
+    assert_eq!(
+        fixture.steps().len(),
+        1,
+        "and the playhead must not be walked over and over"
+    );
     assert!(
         output.join("lesson.partial.ts").exists(),
         "the gap is still a gap, and the merge must say so"

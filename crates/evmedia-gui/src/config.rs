@@ -192,8 +192,12 @@ mod tests {
 
     #[test]
     fn defaults_fill_in_only_what_is_missing() {
-        let config = GuiConfig { workers: 9, extension: "mkv".into(), ..Default::default() }
-            .with_defaults();
+        let config = GuiConfig {
+            workers: 9,
+            extension: "mkv".into(),
+            ..Default::default()
+        }
+        .with_defaults();
         assert_eq!(config.workers, 9);
         assert_eq!(config.extension, "mkv");
         assert_eq!(config.jobs, DEFAULT_JOBS);
@@ -214,7 +218,10 @@ mod tests {
             ..GuiConfig::default().with_defaults()
         };
         let error: String = no_session.options().unwrap_err();
-        assert!(error.contains("自动获取会话"), "unexpected message: {error}");
+        assert!(
+            error.contains("自动获取会话"),
+            "unexpected message: {error}"
+        );
 
         // A session path that does not exist.
         let missing = GuiConfig {
@@ -222,16 +229,25 @@ mod tests {
             ..no_session.clone()
         };
         let error: String = missing.options().unwrap_err();
-        assert!(error.contains("自动获取会话"), "unexpected message: {error}");
+        assert!(
+            error.contains("自动获取会话"),
+            "unexpected message: {error}"
+        );
 
         // A session but no account.
         let ready = ready();
-        let no_account = GuiConfig { account: 0, ..ready.clone() };
+        let no_account = GuiConfig {
+            account: 0,
+            ..ready.clone()
+        };
         let error: String = no_account.options().unwrap_err();
         assert!(error.contains("账号"), "unexpected message: {error}");
 
         // Account and session but nowhere to write.
-        let no_root = GuiConfig { root: String::new(), ..ready };
+        let no_root = GuiConfig {
+            root: String::new(),
+            ..ready
+        };
         let error: String = no_root.options().unwrap_err();
         assert!(error.contains("导出目录"), "unexpected message: {error}");
     }
@@ -255,7 +271,11 @@ mod tests {
             ..ready()
         };
         let options = relative.options().unwrap();
-        assert!(options.root.is_absolute(), "{} is not absolute", options.root.display());
+        assert!(
+            options.root.is_absolute(),
+            "{} is not absolute",
+            options.root.display()
+        );
         assert!(options.root.is_dir());
         let item = crate::plan::item_of(
             &options,
@@ -282,17 +302,28 @@ mod tests {
             ..ready()
         };
         let normalised = relative.normalized();
-        assert!(normalised.root.starts_with(std::env::current_dir().unwrap().to_string_lossy().as_ref()));
-        assert_eq!(normalised.session_path(), normalised.normalized().session_path());
+        assert!(normalised
+            .root
+            .starts_with(std::env::current_dir().unwrap().to_string_lossy().as_ref()));
+        assert_eq!(
+            normalised.session_path(),
+            normalised.normalized().session_path()
+        );
         // An empty root stays empty: it means "the user has not chosen one yet", not "here".
-        let empty = GuiConfig { root: String::new(), ..relative };
+        let empty = GuiConfig {
+            root: String::new(),
+            ..relative
+        };
         assert!(empty.normalized().root.is_empty());
         let _ = std::fs::remove_dir_all(normalised.root);
     }
 
     #[test]
     fn a_bad_container_is_refused_here_rather_than_by_ffmpeg() {
-        let config = GuiConfig { extension: "avi".into(), ..ready() };
+        let config = GuiConfig {
+            extension: "avi".into(),
+            ..ready()
+        };
         let error: String = config.options().unwrap_err();
         assert!(error.contains("mp4"));
     }

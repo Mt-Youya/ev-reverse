@@ -62,7 +62,11 @@ impl Sink for JobSink {
     fn log(&self, id: &str, line: &str) {
         {
             let mut state = self.queue.lock();
-            if let Some(entry) = state.items.iter_mut().find(|entry| entry.item.id == self.id) {
+            if let Some(entry) = state
+                .items
+                .iter_mut()
+                .find(|entry| entry.item.id == self.id)
+            {
                 entry.push_log(line);
             }
         }
@@ -72,7 +76,11 @@ impl Sink for JobSink {
     fn transcript(&self, _id: &str, path: &str) {
         let snapshot = {
             let mut state = self.queue.lock();
-            let Some(entry) = state.items.iter_mut().find(|entry| entry.item.id == self.id) else {
+            let Some(entry) = state
+                .items
+                .iter_mut()
+                .find(|entry| entry.item.id == self.id)
+            else {
                 return;
             };
             entry.log_path = Some(path.to_string());
@@ -84,7 +92,11 @@ impl Sink for JobSink {
     fn event(&self, id: &str, event: &Event) {
         let snapshot = {
             let mut state = self.queue.lock();
-            let Some(entry) = state.items.iter_mut().find(|entry| entry.item.id == self.id) else {
+            let Some(entry) = state
+                .items
+                .iter_mut()
+                .find(|entry| entry.item.id == self.id)
+            else {
                 return;
             };
             apply(entry, event);
@@ -115,7 +127,11 @@ pub fn apply(entry: &mut JobEntry, event: &Event) {
                 entry.message = format!("CLI 的协议版本是 {protocol}，本窗口只认识 v1");
             }
         }
-        Event::Stage { name, state, detail } => {
+        Event::Stage {
+            name,
+            state,
+            detail,
+        } => {
             if matches!(state, StageState::Begin) {
                 entry.stage = Some(match name {
                     CliStage::Scan => JobStage::Preparing,
@@ -133,7 +149,13 @@ pub fn apply(entry: &mut JobEntry, event: &Event) {
                 }
             }
         }
-        Event::Progress { segments, done, failed, elapsed_secs, .. } => {
+        Event::Progress {
+            segments,
+            done,
+            failed,
+            elapsed_secs,
+            ..
+        } => {
             entry.progress.done = *done;
             entry.progress.failed = *failed;
             entry.progress.elapsed_secs = *elapsed_secs;
@@ -144,7 +166,9 @@ pub fn apply(entry: &mut JobEntry, event: &Event) {
         Event::Segment { .. } => {}
         Event::Log { message, .. } => entry.message = message.clone(),
         Event::Artifact { path, .. } => entry.message = format!("产物：{path}"),
-        Event::Finished { status, message, .. } => {
+        Event::Finished {
+            status, message, ..
+        } => {
             entry.status = match status {
                 CliStatus::Complete => JobStatus::Complete,
                 CliStatus::Cancelled => JobStatus::Cancelled,
@@ -167,7 +191,11 @@ pub fn apply(entry: &mut JobEntry, event: &Event) {
 /// ever states, so it is worth reading rather than showing a bar with no denominator.
 fn total_from_detail(detail: &str) -> Option<usize> {
     let after = detail.split("of ").nth(1)?;
-    after.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
+    after
+        .split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
 }
 
 #[cfg(test)]
@@ -206,7 +234,14 @@ mod tests {
             (CliStatus::Cancelled, JobStatus::Cancelled),
         ] {
             let mut job = entry();
-            apply(&mut job, &Event::Finished { status, exit_code: 0, message: String::new() });
+            apply(
+                &mut job,
+                &Event::Finished {
+                    status,
+                    exit_code: 0,
+                    message: String::new(),
+                },
+            );
             assert_eq!(job.status, expected, "{status:?} mapped wrongly");
         }
     }
@@ -214,11 +249,14 @@ mod tests {
     #[test]
     fn a_partial_run_says_so_in_its_summary() {
         let mut job = entry();
-        apply(&mut job, &Event::Finished {
-            status: CliStatus::Partial,
-            exit_code: 0,
-            message: "merged 176 segment(s)".into(),
-        });
+        apply(
+            &mut job,
+            &Event::Finished {
+                status: CliStatus::Partial,
+                exit_code: 0,
+                message: "merged 176 segment(s)".into(),
+            },
+        );
         assert!(job.summary().contains("失败"));
         assert!(job.summary().contains("merged 176"));
     }
@@ -239,7 +277,14 @@ mod tests {
             (CliStage::Merge, JobStage::Decrypt),
             (CliStage::Remux, JobStage::Remux),
         ] {
-            apply(&mut job, &Event::Stage { name, state: StageState::Begin, detail: String::new() });
+            apply(
+                &mut job,
+                &Event::Stage {
+                    name,
+                    state: StageState::Begin,
+                    detail: String::new(),
+                },
+            );
             assert_eq!(job.stage, Some(expected));
         }
     }
@@ -247,15 +292,18 @@ mod tests {
     #[test]
     fn progress_sets_the_denominator_and_the_numerator() {
         let mut job = entry();
-        apply(&mut job, &Event::Progress {
-            stage: CliStage::Download,
-            keys: 4,
-            urls: 4,
-            segments: 191,
-            done: 37,
-            failed: 1,
-            elapsed_secs: 12,
-        });
+        apply(
+            &mut job,
+            &Event::Progress {
+                stage: CliStage::Download,
+                keys: 4,
+                urls: 4,
+                segments: 191,
+                done: 37,
+                failed: 1,
+                elapsed_secs: 12,
+            },
+        );
         assert_eq!(job.progress.total, 191);
         assert_eq!(job.progress.done, 37);
         assert_eq!(job.progress.failed, 1);
@@ -265,7 +313,14 @@ mod tests {
     #[test]
     fn a_foreign_protocol_is_reported_rather_than_guessed() {
         let mut job = entry();
-        apply(&mut job, &Event::Started { protocol: 99, command: Vec::new(), app_version: "9".into() });
+        apply(
+            &mut job,
+            &Event::Started {
+                protocol: 99,
+                command: Vec::new(),
+                app_version: "9".into(),
+            },
+        );
         assert!(job.message.contains("99"));
     }
 }

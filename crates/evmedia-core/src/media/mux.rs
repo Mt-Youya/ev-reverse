@@ -23,7 +23,11 @@ pub fn merge_lesson(
 ) -> Result<MergeOutcome> {
     let expected = indexes.iter().copied().max().unwrap_or(0);
     let complete = indexes.len() as u32 == expected + 1;
-    let merged = output.join(if complete { "lesson.ts" } else { "lesson.partial.ts" });
+    let merged = output.join(if complete {
+        "lesson.ts"
+    } else {
+        "lesson.partial.ts"
+    });
 
     let mut destination = std::fs::File::create(&merged)?;
     for index in indexes {
@@ -44,5 +48,10 @@ pub fn merge_lesson(
         path: merged.display().to_string(),
         bytes,
     });
-    Ok(MergeOutcome { path: merged, complete, bytes, count: indexes.len() })
+    Ok(MergeOutcome {
+        path: merged,
+        complete,
+        bytes,
+        count: indexes.len(),
+    })
 }

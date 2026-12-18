@@ -47,10 +47,20 @@ fn a_complete_lesson_becomes_a_manifest_in_index_order() {
     assert_eq!(manifest.tool, TOOL);
     assert_eq!(manifest.segment_count, 4);
     // Ordered by index, not by whatever order the map happened to yield.
-    assert_eq!(manifest.segments.iter().map(|s| s.index).collect::<Vec<_>>(), vec![0, 1, 2, 3]);
+    assert_eq!(
+        manifest
+            .segments
+            .iter()
+            .map(|s| s.index)
+            .collect::<Vec<_>>(),
+        vec![0, 1, 2, 3]
+    );
     for segment in &manifest.segments {
         assert_eq!(segment.key_hex, hex_lower(key(segment.index).as_bytes()));
-        assert_eq!(segment.xor_mask_hex, hex_lower(&mask_from_filename(&segment.file)));
+        assert_eq!(
+            segment.xor_mask_hex,
+            hex_lower(&mask_from_filename(&segment.file))
+        );
         let bytes = std::fs::read(dir.join(&segment.file)).unwrap();
         assert_eq!(segment.encrypted_sha256, sha256_hex(&bytes));
     }
@@ -64,8 +74,14 @@ fn a_segment_with_no_key_is_refused_rather_than_omitted() {
 
     let error = build_manifest(&dir, &keys, TOOL).expect_err("a missing key must fail");
     let text = error.to_string();
-    assert!(text.contains("no key for 1 of 3"), "unhelpful error: {text}");
-    assert!(text.contains(&name(1)), "the error should name the segment: {text}");
+    assert!(
+        text.contains("no key for 1 of 3"),
+        "unhelpful error: {text}"
+    );
+    assert!(
+        text.contains(&name(1)),
+        "the error should name the segment: {text}"
+    );
 }
 
 #[test]
@@ -77,12 +93,18 @@ fn a_gap_in_the_index_order_is_refused() {
     keys.insert(name(1), (7, key(1)));
 
     let error = build_manifest(&dir, &keys, TOOL).expect_err("a gap must fail");
-    assert!(error.to_string().contains("contiguous"), "unhelpful error: {error}");
+    assert!(
+        error.to_string().contains("contiguous"),
+        "unhelpful error: {error}"
+    );
 }
 
 #[test]
 fn an_input_with_no_segments_is_refused() {
     let dir = scratch("empty");
     let error = build_manifest(&dir, &HashMap::new(), TOOL).expect_err("an empty input must fail");
-    assert!(error.to_string().contains("no .ts segments"), "unhelpful error: {error}");
+    assert!(
+        error.to_string().contains("no .ts segments"),
+        "unhelpful error: {error}"
+    );
 }

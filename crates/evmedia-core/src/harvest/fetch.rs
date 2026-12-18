@@ -19,7 +19,7 @@ const MIN_SEGMENT: u64 = 376;
 
 /// True when a blob is shaped like segment ciphertext: AES-block aligned and at least two packets.
 fn plausible(blob: &[u8]) -> bool {
-    blob.len() % 16 == 0 && blob.len() as u64 >= MIN_SEGMENT
+    blob.len().is_multiple_of(16) && blob.len() as u64 >= MIN_SEGMENT
 }
 
 /// The cached ciphertext for a segment, when a complete one is already on disk.
@@ -87,9 +87,9 @@ pub fn download_missing(
 pub fn valid_dec_file(dir: &Path, index: u32) -> bool {
     let path = dir.join(format!("{index:06}.ts"));
     match fs::metadata(&path) {
-        Ok(meta) if meta.len() >= MIN_SEGMENT && meta.len() % 188 == 0 => {
-            fs::read(&path).map(|bytes| bytes[0] == 0x47 && bytes[188] == 0x47).unwrap_or(false)
-        }
+        Ok(meta) if meta.len() >= MIN_SEGMENT && meta.len() % 188 == 0 => fs::read(&path)
+            .map(|bytes| bytes[0] == 0x47 && bytes[188] == 0x47)
+            .unwrap_or(false),
         _ => false,
     }
 }

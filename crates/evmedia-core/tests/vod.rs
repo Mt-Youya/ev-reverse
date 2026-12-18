@@ -1,4 +1,7 @@
-use evmedia_core::{playlist::{Playlist, PlaylistEntry}, vod::Vod};
+use evmedia_core::{
+    playlist::{Playlist, PlaylistEntry},
+    vod::Vod,
+};
 
 fn name(i: usize) -> String {
     format!("119354-aaaaaaaa-0000-4000-8000-{i:012x}.ts")
@@ -35,11 +38,20 @@ fn rejects_windows_duplicates_missing_durations_and_unsafe_names() {
 fn batches_use_window_indexes_and_exact_complete_membership() {
     let vod = Vod::parse(&playlist(205)).unwrap();
     for (offset, length) in [(0, 100), (100, 100), (200, 5)] {
-        let mut reply = Playlist { d_p: "http://example.test".into(), k_l: (0..length).rev()
-            .map(|i| PlaylistEntry { idx: i as u32, sf: format!("/{}?sign=fake", name(offset + i)), tk: "0".repeat(32) }).collect() };
-        vod.validate_batch(offset, &reply).unwrap();
+        let mut reply = Playlist {
+            d_p: "http://example.test".into(),
+            k_l: (0..length)
+                .rev()
+                .map(|i| PlaylistEntry {
+                    idx: i as u32,
+                    sf: format!("/{}?sign=fake", name(offset + i)),
+                    tk: "0".repeat(32),
+                })
+                .collect(),
+        };
+        evmedia_core::vod::validate_batch(&vod, offset, &reply).unwrap();
         reply.k_l.pop();
-        assert!(vod.validate_batch(offset, &reply).is_err());
+        assert!(evmedia_core::vod::validate_batch(&vod, offset, &reply).is_err());
     }
 }
 
@@ -65,5 +77,10 @@ fn validation_rejects_audio_only_and_truncated_output() {
     assert!(validate_probe(&video, 1908.923, 1908.900).is_ok());
     assert!(validate_probe(&video, 1800.0, 1908.900).is_err());
     assert!(validate_probe(&video, f64::NAN, 1908.900).is_err());
-    assert!(validate_probe(&serde_json::json!({"streams":[{"codec_type":"audio"}]}), 10.0, 10.0).is_err());
+    assert!(validate_probe(
+        &serde_json::json!({"streams":[{"codec_type":"audio"}]}),
+        10.0,
+        10.0
+    )
+    .is_err());
 }

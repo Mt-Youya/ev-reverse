@@ -332,9 +332,18 @@ fn a_publish_does_not_block_the_next_lesson_merge() {
         1,
         STUB.to_string(),
     );
-    assert!(fixture.queue.wait_idle(Duration::from_secs(60)), "the batch never finished");
-    let first_publish_finished = std::fs::metadata(first.work.join("stub-publish.finished")).unwrap().modified().unwrap();
-    let second_merge_started = std::fs::metadata(second.work.join("stub-convert.started")).unwrap().modified().unwrap();
+    assert!(
+        fixture.queue.wait_idle(Duration::from_secs(60)),
+        "the batch never finished"
+    );
+    let first_publish_finished = std::fs::metadata(first.work.join("stub-publish.finished"))
+        .unwrap()
+        .modified()
+        .unwrap();
+    let second_merge_started = std::fs::metadata(second.work.join("stub-convert.started"))
+        .unwrap()
+        .modified()
+        .unwrap();
     assert!(
         second_merge_started < first_publish_finished,
         "lesson two waited for lesson one to leave the publish stage"

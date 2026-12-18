@@ -146,24 +146,47 @@ function paintEnvironment() {
   const environment = state.environment;
   if (!environment) return;
   const hint = el("session-hint");
+  const pill = el("session-pill");
   if (environment.session) {
     hint.className = "hint";
     hint.textContent =
       `会话就绪：token ${environment.session.tokenHint}` +
       (environment.session.accountId ? ` · 账号 ${environment.session.accountId}` : "");
+    if (pill) {
+      pill.className = "chip chip-ok";
+      pill.textContent = environment.session.accountId
+        ? `会话就绪 · ${environment.session.accountId}`
+        : "会话就绪";
+    }
   } else if (environment.sessionError) {
     hint.className = "hint bad";
     hint.textContent = environment.sessionError;
+    if (pill) {
+      pill.className = "chip chip-bad";
+      pill.textContent = "会话异常";
+    }
   } else if (environment.playerRunning) {
     hint.className = "hint";
-    hint.textContent = "还没有会话：点“自动获取”，从正在运行的 EVPlayer2 里读一份";
+    hint.textContent = "还没有会话：点“自动获取会话”，从正在运行的 EVPlayer2 里读一份";
+    if (pill) {
+      pill.className = "chip chip-warn";
+      pill.textContent = "待获取会话";
+    }
   } else {
     hint.className = "hint";
-    hint.textContent = "还没有会话：先打开 EVPlayer2 并登录，再点“自动获取”";
+    hint.textContent = "还没有会话：先打开 EVPlayer2 并登录，再点“自动获取会话”";
+    if (pill) {
+      pill.className = "chip chip-warn";
+      pill.textContent = "未连接播放器";
+    }
   }
   if (!environment.mediaTools) {
     hint.className = "hint bad";
     hint.textContent += " · 找不到 ffmpeg/ffprobe，请装好并加入 PATH";
+    if (pill) {
+      pill.className = "chip chip-bad";
+      pill.textContent = "缺少 ffmpeg";
+    }
   }
   // One line of diagnostics on the hint's tooltip, so "the button does nothing" comes with the
   // checks the app actually made rather than a guess about them.
@@ -173,6 +196,22 @@ function paintEnvironment() {
     sessionPath: environment.session?.path ?? null,
     note: environment.note ?? null,
   });
+  if (pill) pill.title = hint.textContent;
+}
+
+function setButtonLabel(button, text) {
+  const span = button.querySelector("span");
+  if (span) span.textContent = text;
+  else button.textContent = text;
+}
+
+function setSettingsOpen(open) {
+  const drawer = el("settings-drawer");
+  const toggle = el("toggle-settings");
+  if (!drawer || !toggle) return;
+  drawer.classList.toggle("hidden", !open);
+  toggle.classList.toggle("active", open);
+  toggle.setAttribute("aria-expanded", String(open));
 }
 
 // Read the session out of the running player, in one click. This is the step that used to be "go
@@ -181,9 +220,12 @@ function paintEnvironment() {
 async function sniffSession({ quiet = false } = {}) {
   const button = el("sniff");
   const settings = readSettings();
-  if (!settings.root) return fail("先选择导出目录，会话文件会写在它下面");
+  if (!settings.root) {
+    setSettingsOpen(true);
+    return fail("先选择导出目录，会话文件会写在它下面");
+  }
   button.disabled = true;
-  button.textContent = "读取中…";
+  setButtonLabel(button, "读取中…");
   if (!quiet) say("正在从 EVPlayer2 读取会话；播放器需要已经登录", "warn");
   try {
     const sniffed = await invoke("sniff_session", { settings });
@@ -204,7 +246,7 @@ async function sniffSession({ quiet = false } = {}) {
     fail(error);
   } finally {
     button.disabled = false;
-    button.textContent = "自动获取";
+    setButtonLabel(button, "自动获取会话");
     syncButtons();
   }
 }
@@ -223,7 +265,7 @@ async function refreshCatalog() {
   await invoke("log_note", { message: `refresh requested: account=${settings.account}` }).catch(() => {});
 
   el("refresh").disabled = true;
-  el("refresh").textContent = "刷新中…";
+  setButtonLabel(el("refresh"), "刷新中…");
   say("正在读取课程目录；课程多时这一步要几分钟", "warn");
   try {
     const outcome = await invoke("refresh_catalog", {
@@ -244,7 +286,7 @@ async function refreshCatalog() {
     fail(error);
   } finally {
     el("refresh").disabled = false;
-    el("refresh").textContent = "刷新目录";
+    setButtonLabel(el("refresh"), "刷新目录");
     syncButtons();
   }
 }
@@ -415,6 +457,10 @@ async function boot() {
   el("save").addEventListener("click", saveSettings);
   el("refresh").addEventListener("click", refreshCatalog);
   el("sniff").addEventListener("click", () => sniffSession());
+  el("toggle-settings")?.addEventListener("click", () => {
+    const drawer = el("settings-drawer");
+    setSettingsOpen(drawer.classList.contains("hidden"));
+  });
   el("run").addEventListener("click", runExport);
   el("stop").addEventListener("click", stopExport);
   el("force-stop").addEventListener("click", forceStop);
@@ -485,6 +531,9 @@ async function boot() {
 
   if (el("root").value.trim()) await loadCatalog();
   await checkEnvironment();
+  if (!el("root").value.trim() || !state.environment?.session) {
+    setSettingsOpen(true);
+  }
 
   // The first-run path, in the order the user would do it: no session means read one out of the
   // player, and then the catalog is worth fetching. Both are one click, so the window does them

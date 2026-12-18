@@ -1145,6 +1145,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "evmedia-codec"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "anyhow",
+ "base64 0.21.7",
+ "ecb",
+ "hex",
+ "md-5",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "evmedia-contract"
 version = "0.1.0"
 dependencies = [
@@ -1161,6 +1176,7 @@ dependencies = [
  "anyhow",
  "base64 0.21.7",
  "ecb",
+ "evmedia-codec",
  "evmedia-contract",
  "flate2",
  "futures-util",
@@ -1187,6 +1203,33 @@ dependencies = [
  "tauri",
  "tauri-build",
  "windows-sys 0.48.0",
+]
+
+[[package]]
+name = "evmedia-publish"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "evmedia-publish-core",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "evmedia-publish-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "hex",
+ "md-5",
+ "reqwest 0.11.22",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "url",
 ]
 
 [[package]]
@@ -5541,6 +5584,10 @@ dependencies = [
  "libc",
  "windows-sys 0.59.0",
 ]
+
+[[package]]
+name = "xtask"
+version = "0.1.0"
 
 [[package]]
 name = "zbus"

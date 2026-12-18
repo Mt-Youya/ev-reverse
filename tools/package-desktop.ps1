@@ -14,6 +14,10 @@ New-Item -ItemType Directory -Path $package -Force | Out-Null
 foreach ($file in @('evmedia-gui.exe', 'evmedia.exe', 'evmedia-ffmpeg.exe', 'evmedia-ffmpeg-LICENSE.txt')) {
     Copy-Item -LiteralPath (Join-Path $BuildOutput $file) -Destination $package
 }
+$publishExe = Join-Path $BuildOutput 'evmedia-publish.exe'
+if (Test-Path -LiteralPath $publishExe) {
+    Copy-Item -LiteralPath $publishExe -Destination $package
+}
 foreach ($tool in @('ffmpeg', 'ffprobe')) {
     $binary = Get-Item (Get-Command "$tool.exe").Source
     $source = if ($binary.Target) { $binary.Target } else { $binary.FullName }
@@ -23,10 +27,9 @@ foreach ($tool in @('ffmpeg', 'ffprobe')) {
         Copy-Item -LiteralPath $license -Destination (Join-Path $package 'FFmpeg-LICENSE.txt')
     }
 }
-$probeDir = Join-Path $package 'tools/parser-tools'
-New-Item -ItemType Directory -Path $probeDir -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $repo 'tools/parser-tools/probe_catalog_constants.py') -Destination $probeDir
-Copy-Item -LiteralPath (Join-Path $repo 'tools/evc-decoder') -Destination (Join-Path $package 'tools') -Recurse
+$toolsDir = Join-Path $package 'tools'
+New-Item -ItemType Directory -Path $toolsDir -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $repo 'tools/evc-decoder') -Destination $toolsDir -Recurse
 @'
 @echo off
 setlocal
@@ -37,7 +40,7 @@ start "" "%~dp0evmedia-gui.exe"
 @(
     'EVMedia Windows x64 desktop package', '',
     'Extract into a dedicated folder and launch Launch.cmd. Keep all files together.',
-    'Includes the desktop app, CLI, EVC decoder, FFmpeg, ffprobe, and session helper.', '',
+    'Includes the desktop app, CLI, EVC decoder, FFmpeg, and ffprobe (no Python required).', '',
     'Changes:',
     '- EVC uses lossless NVIDIA NVENC when available, then falls back to CPU encoding.',
     '- EVC compatibility conversion is serialized to prevent CPU/GPU contention.',

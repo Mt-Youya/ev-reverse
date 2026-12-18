@@ -5,23 +5,32 @@ playable file. It ships as two binaries: a CLI, and a desktop window that drives
 
 ## Crates
 
+The workspace uses a flat five-layer one-way dependency layout (`members = ["crates/*"]`; see `.agents/rules/evmedia-architecture.md` for full rules):
+
 ```
-evmedia-contract  ←  evmedia-core  ←  evmedia-win  ←  evmedia (CLI)
-      ↑
- evmedia-gui
+Layer 1 (Pure Kernel):   evmedia-contract      evmedia-codec
+                             ↑        ↑            ↑
+Layer 2 (Portable):      evmedia-gui  └─ evmedia-core   evmedia-publish-core
+                                             ↑                   ↑
+Layer 3 (Platform):                     evmedia-win              │
+                                             ↑                   │
+Layer 4 (Facades):                        evmedia         evmedia-publish
+Layer 5 (Tooling):                                 xtask
 ```
 
-| Crate | What it is | What it may depend on |
-|---|---|---|
-| `evmedia-contract` | The one shared surface: the argv shape, the event schema, the exit codes, the reporter. No logic, no I/O, no platform code. | clap, serde |
-| `evmedia-core` | The portable product: catalog, download, decode, crypto, and the harvest loop. **Makes no Windows API call.** | `evmedia-contract`, crypto/http crates |
-| `evmedia-win` | Everything that needs Windows: reading the player's memory, deriving keys from playback contexts, driving the playhead. | `evmedia-core`, `windows-sys` |
-| `evmedia` | The CLI. One function per subcommand; `grab` and `capture-ev` are the only platform-gated ones. | all of the above |
-| `evmedia-gui` | The desktop window: a course tree, a batch queue, and the session sniff. Deliberately **not** linked against the core — see below. | `evmedia-contract`, tauri |
+| Layer | Crate | What it is | What it may depend on |
+|---|---|---|---|
+| L1 | `evmedia-contract` | Shared CLI/GUI surface: `args/{mod,catalog,export}`, events, exit codes, reporter, spec. No I/O or business logic. | `clap`, `serde`, `serde_json` |
+| L1 | `evmedia-codec` | Pure sans-I/O kernel: `crypto`, `evs`, `keyscan`, `paths`, `vod`. No network, no async runtime, no platform code. | crypto/hash crates, `serde`, `anyhow` |
+| L2 | `evmedia-core` | Portable product runtime: `catalog/{mod,api,remote}`, `evc/{mod,slots}`, `harvest`, `media`, `download`, `decode`, `full_export`. **Makes no Windows API call.** | `evmedia-contract`, `evmedia-codec`, http/tokio crates |
+| L2 | `evmedia-publish-core` | Portable R2/Bilibili publishing, normalization, collection mapping, and verification engine. | http/tokio/hash crates |
+| L3 | `evmedia-win` | Windows live source: reading player memory, deriving keys, driving playhead. Fully `#![cfg(windows)]`-gated. | `evmedia-contract`, `evmedia-core`, `windows-sys` (Windows only) |
+| L4 | `evmedia` | Main CLI facade (`commands/{mod,batch,fetch,recover}`). `default-members = ["crates/evmedia"]`. | `evmedia-contract`, `evmedia-core`, `evmedia-win` (Windows) |
+| L4 | `evmedia-gui` | Tauri desktop shell: course tree, batch queue, session sniff. Deliberately **not** linked against core/codec/win. | `evmedia-contract`, `tauri`, `rfd` |
+| L4 | `evmedia-publish` | Publishing CLI and local progress HTTP server facade (`server.rs` + `main.rs`). | `evmedia-publish-core`, `clap`, `tokio` |
+| L5 | `xtask` | Zero-dependency workspace quality gate CLI (`cargo xtask check`). | std only |
 
-Each of these rows is enforced rather than intended. `crates/evmedia/tests/source_budget.rs`
-asserts that `evmedia-core/src` never mentions `windows_sys`, and that `evmedia-gui`'s manifest
-lists neither `evmedia-core` nor `evmedia-win`.
+Each of these boundaries is enforced by `crates/evmedia/tests/source_budget.rs`, which asserts layer isolation, the 500-line/420-line file budgets, zero dependencies in `xtask`, and no `#[path = ...]` or `foo.rs + foo/` split module pairs.
 
 Inside `evmedia-gui`, one module owns one question, and the names say which:
 

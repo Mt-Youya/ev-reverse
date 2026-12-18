@@ -58,7 +58,9 @@ fn the_envelope_carries_the_version_the_endpoint_parses() {
     let body = request.body(1789470730).expect("body");
     let envelope: serde_json::Value = serde_json::from_str(&body).expect("json");
     assert_eq!(envelope["version"], PROTOCOL_VERSION);
-    assert!(envelope["params"].as_str().is_some_and(|text| text.len() % 4 == 0));
+    assert!(envelope["params"]
+        .as_str()
+        .is_some_and(|text| text.len() % 4 == 0));
 }
 
 #[test]

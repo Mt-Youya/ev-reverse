@@ -1,0 +1,17 @@
+[package]
+name = "evmedia-publish-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Portable R2 and Bilibili publishing, normalization, collection mapping, and verification engine"
+
+[dependencies]
+anyhow.workspace = true
+hex.workspace = true
+md-5.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["time"] }
+url.workspace = true

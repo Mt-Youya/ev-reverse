@@ -69,7 +69,11 @@ pub fn seek_window_to<P: Playhead + ?Sized>(
             return Ok(true);
         }
         let back = target < current;
-        let distance = if back { (current - target) as f64 } else { (target - highest) as f64 };
+        let distance = if back {
+            (current - target) as f64
+        } else {
+            (target - highest) as f64
+        };
         let presses = (distance / per_press).clamp(MIN_PRESSES, MAX_PRESSES) as usize;
         playhead.step(back, presses, press_gap);
 
@@ -77,7 +81,9 @@ pub fn seek_window_to<P: Playhead + ?Sized>(
             return Ok(false);
         };
         if moved == current && moved_high == highest {
-            reporter.info(format!("  seek keys had no effect (window stayed {current}..{highest})"));
+            reporter.info(format!(
+                "  seek keys had no effect (window stayed {current}..{highest})"
+            ));
             return Ok(false);
         }
         let travelled = if back {

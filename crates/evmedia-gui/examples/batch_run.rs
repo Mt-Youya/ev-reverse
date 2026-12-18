@@ -28,7 +28,11 @@ impl Sink for Echo {
             entry.status,
             entry.item.title,
             entry.message,
-            if total > 0 { format!(" ({done}/{total} segments)") } else { String::new() }
+            if total > 0 {
+                format!(" ({done}/{total} segments)")
+            } else {
+                String::new()
+            }
         );
     }
 
@@ -39,17 +43,33 @@ impl Sink for Echo {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let root = PathBuf::from(args.next().expect("usage: batch_run <root> <stub exe> [workers]"));
-    let cli = args.next().expect("usage: batch_run <root> <stub exe> [workers]");
-    let workers: usize = args.next().and_then(|value| value.parse().ok()).unwrap_or(3);
+    let root = PathBuf::from(
+        args.next()
+            .expect("usage: batch_run <root> <stub exe> [workers]"),
+    );
+    let cli = args
+        .next()
+        .expect("usage: batch_run <root> <stub exe> [workers]");
+    let workers: usize = args
+        .next()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(3);
     // A run's child is started in the lesson's `--work` directory, so the root has to be absolute
     // here exactly as `GuiConfig::options` makes it for the window.
     let root = std::fs::canonicalize(&root).expect("the fixture root must exist");
 
     let catalog = Catalog::load(&evmedia_gui::catalog::catalog_path(&root))
         .expect("the catalog fixture must exist");
-    let selected: Vec<String> = catalog.roots.iter().flat_map(|node| node.video_ids()).collect();
-    println!("catalog: {}, {} selected, {workers} at a time", catalog.title, selected.len());
+    let selected: Vec<String> = catalog
+        .roots
+        .iter()
+        .flat_map(|node| node.video_ids())
+        .collect();
+    println!(
+        "catalog: {}, {} selected, {workers} at a time",
+        catalog.title,
+        selected.len()
+    );
 
     let options = Options {
         session: root.join("session.json"),
@@ -87,7 +107,9 @@ fn main() {
     let snapshot = queue.snapshot();
     let mut counts = std::collections::BTreeMap::new();
     for entry in &snapshot.items {
-        *counts.entry(format!("{:?}", entry.status)).or_insert(0usize) += 1;
+        *counts
+            .entry(format!("{:?}", entry.status))
+            .or_insert(0usize) += 1;
     }
     println!("\nresult: {counts:?}");
 
@@ -99,7 +121,10 @@ fn main() {
         .map(|entry| entry.item.output.display().to_string())
         .collect();
     if !missing.is_empty() {
-        eprintln!("these are reported complete but their file is missing:\n{}", missing.join("\n"));
+        eprintln!(
+            "these are reported complete but their file is missing:\n{}",
+            missing.join("\n")
+        );
         std::process::exit(1);
     }
     let unfinished: Vec<String> = snapshot
@@ -112,5 +137,8 @@ fn main() {
         eprintln!("these did not complete:\n{}", unfinished.join("\n"));
         std::process::exit(1);
     }
-    println!("all complete; outputs are under {}", root.join("out").display());
+    println!(
+        "all complete; outputs are under {}",
+        root.join("out").display()
+    );
 }

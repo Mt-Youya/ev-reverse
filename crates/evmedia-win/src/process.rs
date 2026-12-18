@@ -44,7 +44,11 @@ pub fn find_player_pid() -> Option<u32> {
         let mut found = None;
         if Process32FirstW(snapshot, &mut entry) != 0 {
             loop {
-                let end = entry.szExeFile.iter().position(|unit| *unit == 0).unwrap_or(0);
+                let end = entry
+                    .szExeFile
+                    .iter()
+                    .position(|unit| *unit == 0)
+                    .unwrap_or(0);
                 let name = String::from_utf16_lossy(&entry.szExeFile[..end]);
                 if name.eq_ignore_ascii_case(PLAYER_IMAGE) {
                     found = Some(entry.th32ProcessID);
@@ -98,7 +102,10 @@ impl Player {
         if handle == 0 {
             bail!("cannot read process {pid}; run as the same user or with sufficient rights");
         }
-        Ok(Self { process: Process(handle), pid })
+        Ok(Self {
+            process: Process(handle),
+            pid,
+        })
     }
 
     pub fn pid(&self) -> u32 {
@@ -148,8 +155,12 @@ impl Player {
             }
             let base = info.BaseAddress as usize;
             let end = base.saturating_add(info.RegionSize);
-            const READABLE: u32 = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY
-                | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+            const READABLE: u32 = PAGE_READONLY
+                | PAGE_READWRITE
+                | PAGE_WRITECOPY
+                | PAGE_EXECUTE_READ
+                | PAGE_EXECUTE_READWRITE
+                | PAGE_EXECUTE_WRITECOPY;
             if info.State == MEM_COMMIT
                 && info.Type != MEM_IMAGE
                 && info.Protect & (PAGE_GUARD | PAGE_NOACCESS) == 0
@@ -182,7 +193,9 @@ impl Player {
     /// Decode the `{inline[16] | pointer, len@+16, cap@+24}` string layout the contexts use.
     pub(crate) fn string_field(&self, object: &[u8], offset: usize) -> Option<String> {
         let number = |at: usize| -> Option<u64> {
-            object.get(at..at + 8).map(|value| u64::from_le_bytes(value.try_into().unwrap()))
+            object
+                .get(at..at + 8)
+                .map(|value| u64::from_le_bytes(value.try_into().unwrap()))
         };
         let len = number(offset + 16)? as usize;
         let cap = number(offset + 24)? as usize;
@@ -213,7 +226,11 @@ impl Player {
         let mut result = None;
         let mut ok = unsafe { Module32FirstW(snapshot, &mut entry) };
         while ok != 0 {
-            let end = entry.szModule.iter().position(|c| *c == 0).unwrap_or(entry.szModule.len());
+            let end = entry
+                .szModule
+                .iter()
+                .position(|c| *c == 0)
+                .unwrap_or(entry.szModule.len());
             let module = String::from_utf16_lossy(&entry.szModule[..end]);
             if module.eq_ignore_ascii_case(name) {
                 result = Some(entry.modBaseAddr as usize);

@@ -48,7 +48,10 @@ fn write(level: &str, message: &str) {
 /// Trim the log so it cannot grow without bound across months of use.
 pub fn rotate_if_large() {
     let path = path();
-    if std::fs::metadata(&path).map(|meta| meta.len() > 1_000_000).unwrap_or(false) {
+    if std::fs::metadata(&path)
+        .map(|meta| meta.len() > 1_000_000)
+        .unwrap_or(false)
+    {
         let _ = std::fs::remove_file(&path);
     }
 }

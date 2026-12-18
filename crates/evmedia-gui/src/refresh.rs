@@ -53,7 +53,9 @@ pub async fn run(
 
     let executable = cli.clone();
     let working = root.clone();
-    crate::log::info(&format!("refreshing the catalog into {root} as account {account}"));
+    crate::log::info(&format!(
+        "refreshing the catalog into {root} as account {account}"
+    ));
     let outcome =
         tauri::async_runtime::spawn_blocking(move || spawn_and_wait(&executable, &argv, &working))
             .await
@@ -75,7 +77,11 @@ pub async fn run(
         crate::server::EVENT_CHANNEL,
         crate::server::Progress::Log {
             id: "catalog".to_string(),
-            line: format!("目录已刷新：{} 门课程，{} 个视频", courses, catalog.video_count()),
+            line: format!(
+                "目录已刷新：{} 门课程，{} 个视频",
+                courses,
+                catalog.video_count()
+            ),
         },
     );
     Ok(RefreshOutcome {
@@ -95,7 +101,9 @@ fn spawn_and_wait(cli: &str, argv: &[String], working: &str) -> Result<(), Strin
         command.creation_flags(0x0800_0000);
     }
     let started = std::time::Instant::now();
-    let mut child = command.spawn().map_err(|error| format!("启动 {cli} 失败：{error}"))?;
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("启动 {cli} 失败：{error}"))?;
 
     // `catalog` reports one line per course on stderr; reading them is what turns a frozen window
     // during a long refresh into a process that is visibly working.
@@ -109,9 +117,14 @@ fn spawn_and_wait(cli: &str, argv: &[String], working: &str) -> Result<(), Strin
             crate::log::info(&line);
         }
     }
-    let status = child.wait().map_err(|error| format!("等待目录进程失败：{error}"))?;
+    let status = child
+        .wait()
+        .map_err(|error| format!("等待目录进程失败：{error}"))?;
     if !status.success() {
-        return Err(format!("目录刷新失败（exit {}）", status.code().unwrap_or(-1)));
+        return Err(format!(
+            "目录刷新失败（exit {}）",
+            status.code().unwrap_or(-1)
+        ));
     }
     Ok(())
 }
@@ -142,6 +155,9 @@ mod tests {
 
     #[test]
     fn a_course_count_survives_a_missing_index() {
-        assert_eq!(count_courses(std::path::Path::new("no/such/index.json")), None);
+        assert_eq!(
+            count_courses(std::path::Path::new("no/such/index.json")),
+            None
+        );
     }
 }

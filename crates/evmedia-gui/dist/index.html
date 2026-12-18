@@ -9,100 +9,135 @@
   <body>
     <header class="topbar">
       <div class="brand">
-        <h1>evmedia</h1>
-        <p class="tagline">批量下载 · 解密 · 合成</p>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>evmedia</h1>
+          <span class="tagline">EVPlayer2 批量导出工作台</span>
+        </div>
       </div>
 
-      <form id="settings" class="settings" autocomplete="off">
-        <label class="field wide">
-          <span>会话凭证</span>
-          <span class="row">
-            <input type="text" id="session" placeholder="留空即用导出目录下的 session.json" />
-            <button type="button" id="sniff" class="primary nowrap">自动获取</button>
-          </span>
-          <span class="hint" id="session-hint">正在检查…</span>
-        </label>
+      <div class="topbar-status">
+        <span id="cli-status" class="chip chip-warn">正在查找 evmedia…</span>
+        <span id="session-pill" class="chip chip-muted" title="会话凭证状态">检查会话…</span>
+      </div>
 
-        <label class="field narrow">
-          <span>账号 ID</span>
-          <input type="number" id="account" placeholder="119354" />
-        </label>
-
-        <label class="field wide">
-          <span>导出目录</span>
-          <span class="row">
-            <input type="text" id="root" placeholder="D:\\ev-export" />
-            <button type="button" class="small nowrap" data-pick="root">选择…</button>
-          </span>
-          <span class="hint">目录、分段缓存、成品都在这里；重跑会复用已下载的分段</span>
-        </label>
-
-        <label class="field narrow">
-          <span>同时导出</span>
-          <input type="number" id="workers" min="1" max="16" />
-          <span class="hint">个视频</span>
-        </label>
-
-        <label class="field narrow">
-          <span>每视频线程</span>
-          <input type="number" id="jobs" min="1" max="32" />
-          <span class="hint">个分段</span>
-        </label>
-
-        <label class="field narrow">
-          <span>输出格式</span>
-          <select id="extension">
-            <option value="mp4">mp4</option>
-            <option value="mkv">mkv</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span>ffmpeg / ffprobe</span>
-          <span class="row">
-            <input type="text" id="ffmpeg" placeholder="ffmpeg" />
-            <button type="button" class="small nowrap" data-pick="ffmpeg" data-file="exe">选择…</button>
-            <input type="text" id="ffprobe" placeholder="ffprobe" />
-            <button type="button" class="small nowrap" data-pick="ffprobe" data-file="exe">选择…</button>
-          </span>
-          <span class="hint">留空即用 PATH 里的 ffmpeg / ffprobe</span>
-        </label>
-
-        <label class="field check">
-          <input type="checkbox" id="force" />
-          <span>覆盖已有文件</span>
-        </label>
-
-        <div class="field actions">
-          <button type="button" id="refresh" class="secondary">刷新目录</button>
-          <button type="button" id="save" class="link">保存设置</button>
-          <span id="cli-status" class="chip chip-warn">正在查找 evmedia…</span>
-        </div>
-      </form>
+      <div class="topbar-actions">
+        <button type="button" id="sniff" class="btn btn-soft nowrap">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+          <span>自动获取会话</span>
+        </button>
+        <button type="button" id="refresh" class="btn btn-soft nowrap">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          <span>刷新目录</span>
+        </button>
+        <button type="button" id="toggle-settings" class="btn btn-ghost nowrap" aria-expanded="false" aria-controls="settings-drawer">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>设置</span>
+        </button>
+      </div>
     </header>
 
-    <div id="banner" class="banner hidden"></div>
+    <section id="settings-drawer" class="settings-drawer hidden" aria-label="导出设置">
+      <form id="settings" class="settings-grid" autocomplete="off">
+        <div class="settings-group">
+          <div class="settings-group-title">账号与目录</div>
+          <div class="settings-fields">
+            <label class="field span-2">
+              <span>导出目录</span>
+              <span class="row">
+                <input type="text" id="root" placeholder="D:\ev-export" />
+                <button type="button" class="btn btn-soft small nowrap" data-pick="root">选择…</button>
+              </span>
+              <span class="hint">目录、分段缓存与成品都在此目录下；重跑会自动复用已下载分段</span>
+            </label>
+
+            <label class="field span-2">
+              <span>会话凭证</span>
+              <input type="text" id="session" placeholder="留空即使用导出目录下的 session.json" />
+              <span class="hint" id="session-hint">正在检查…</span>
+            </label>
+
+            <label class="field">
+              <span>账号 ID</span>
+              <input type="number" id="account" placeholder="119354" />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">并发与转码</div>
+          <div class="settings-fields">
+            <label class="field">
+              <span>同时导出（视频）</span>
+              <input type="number" id="workers" min="1" max="16" />
+            </label>
+
+            <label class="field">
+              <span>每视频并发（分段）</span>
+              <input type="number" id="jobs" min="1" max="32" />
+            </label>
+
+            <label class="field">
+              <span>输出格式</span>
+              <select id="extension">
+                <option value="mp4">MP4</option>
+                <option value="mkv">MKV</option>
+              </select>
+            </label>
+
+            <label class="field span-2">
+              <span>ffmpeg / ffprobe 路径</span>
+              <span class="row">
+                <input type="text" id="ffmpeg" placeholder="ffmpeg" />
+                <button type="button" class="btn btn-soft small nowrap" data-pick="ffmpeg" data-file="exe">选择…</button>
+                <input type="text" id="ffprobe" placeholder="ffprobe" />
+                <button type="button" class="btn btn-soft small nowrap" data-pick="ffprobe" data-file="exe">选择…</button>
+              </span>
+              <span class="hint">留空即使用系统 PATH 中的 ffmpeg / ffprobe</span>
+            </label>
+
+            <div class="settings-footer span-3">
+              <label class="check-toggle">
+                <input type="checkbox" id="force" />
+                <span>覆盖已有成品文件</span>
+              </label>
+              <button type="button" id="save" class="btn btn-primary small">保存设置</button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <div id="banner" class="banner hidden" role="status"></div>
 
     <main>
       <section class="pane tree-pane">
         <div class="pane-head">
           <h2>课程目录</h2>
-          <input type="search" id="filter" placeholder="筛选标题…" />
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="search" id="filter" placeholder="筛选课程或章节…" />
+          </div>
         </div>
         <div id="tree" class="tree"></div>
         <div class="pane-foot">
           <span id="tree-summary" class="muted">还没有目录</span>
-          <button type="button" id="expand-all" class="link">全部展开</button>
-          <button type="button" id="collapse-all" class="link">全部收起</button>
-        </div>      </section>
+          <button type="button" id="expand-all" class="link push-right">展开</button>
+          <button type="button" id="collapse-all" class="link">收起</button>
+        </div>
+      </section>
 
       <section class="pane list-pane">
         <div class="pane-head">
-          <h2>选集</h2>
+          <h2>选集清单</h2>
           <div class="head-actions">
-            <button type="button" id="select-all" class="link">全选</button>
-            <button type="button" id="select-none" class="link">全不选</button>
-            <button type="button" id="select-invert" class="link">反选</button>
+            <button type="button" id="select-all" class="btn btn-ghost xs">全选</button>
+            <button type="button" id="select-none" class="btn btn-ghost xs">清空</button>
+            <button type="button" id="select-invert" class="btn btn-ghost xs">反选</button>
           </div>
         </div>
         <div id="videos" class="videos"></div>
@@ -115,17 +150,17 @@
         <div class="pane-head">
           <h2>导出队列</h2>
           <div class="head-actions">
-            <button type="button" id="stop" class="secondary" disabled>停止</button>
-            <button type="button" id="force-stop" class="danger" disabled>强制结束</button>
-            <button type="button" id="retry" class="secondary" disabled>重试失败</button>
-            <button type="button" id="clear" class="link">清除已完成</button>
+            <button type="button" id="stop" class="btn btn-soft xs" disabled>停止</button>
+            <button type="button" id="force-stop" class="btn btn-danger xs" disabled>强杀</button>
+            <button type="button" id="retry" class="btn btn-soft xs" disabled>重试失败</button>
+            <button type="button" id="clear" class="btn btn-ghost xs">清已完成</button>
           </div>
         </div>
 
         <div class="overall">
           <div class="overall-line">
-            <span id="overall-label">尚未开始</span>
-            <span id="overall-counts" class="muted"></span>
+            <span id="overall-label" class="overall-title">尚未开始</span>
+            <span id="overall-counts" class="muted tabular"></span>
           </div>
           <div class="bar"><div id="overall-fill" class="bar-fill"></div></div>
         </div>
@@ -133,8 +168,8 @@
         <div id="queue" class="queue"></div>
 
         <div class="pane-foot queue-foot">
-          <button type="button" id="run" class="primary" disabled>开始导出</button>
-          <button type="button" id="open-root" class="link" disabled>打开导出目录</button>
+          <button type="button" id="open-root" class="btn btn-ghost small" disabled>打开导出目录</button>
+          <button type="button" id="run" class="btn btn-primary" disabled>开始导出</button>
         </div>
       </section>
     </main>

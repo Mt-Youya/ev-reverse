@@ -46,7 +46,10 @@ pub fn run(harvester: &dyn Harvester, options: &GrabOptions, reporter: &Reporter
     // off `ok`, so pre-existing files have to be counted or a rerun would throw them away.
     let mut ok: BTreeMap<u32, String> = fetch::resume(&dec_dir);
     if !ok.is_empty() {
-        reporter.info(format!("resuming with {} already decrypted segment(s)", ok.len()));
+        reporter.info(format!(
+            "resuming with {} already decrypted segment(s)",
+            ok.len()
+        ));
     }
 
     let mut failed: HashMap<u32, (usize, String)> = HashMap::new();
@@ -102,7 +105,16 @@ pub fn run(harvester: &dyn Harvester, options: &GrabOptions, reporter: &Reporter
 
         let skip: Library = known
             .keys()
-            .map(|file| (file.clone(), KeyEntry { key: String::new(), index: None, lesson: None }))
+            .map(|file| {
+                (
+                    file.clone(),
+                    KeyEntry {
+                        key: String::new(),
+                        index: None,
+                        lesson: None,
+                    },
+                )
+            })
             .collect();
         let candidates = harvester.candidates();
         known.extend(keyscan::recover(&enc_dir, &candidates, &skip)?);
@@ -146,7 +158,9 @@ pub fn run(harvester: &dyn Harvester, options: &GrabOptions, reporter: &Reporter
             .iter()
             .filter(|segment| {
                 !ok.contains_key(&segment.index)
-                    && !failed.get(&segment.index).is_some_and(|(n, _)| *n >= options.attempts)
+                    && !failed
+                        .get(&segment.index)
+                        .is_some_and(|(n, _)| *n >= options.attempts)
             })
             .collect();
 
@@ -163,7 +177,8 @@ pub fn run(harvester: &dyn Harvester, options: &GrabOptions, reporter: &Reporter
                                 break;
                             }
                             let segment = pending[index];
-                            let outcome = fetch::fetch_and_decode(&client, &enc_dir, &dec_dir, segment);
+                            let outcome =
+                                fetch::fetch_and_decode(&client, &enc_dir, &dec_dir, segment);
                             sink.lock().unwrap().push((
                                 segment.index,
                                 segment.file.clone(),
@@ -257,7 +272,8 @@ pub fn run(harvester: &dyn Harvester, options: &GrabOptions, reporter: &Reporter
                 sweeps_left -= 1;
                 match seek::seek_window_to(harvester, target, options.press_gap, reporter) {
                     Ok(true) => {
-                        reporter.info("  playhead is inside the gap; letting the player re-decrypt");
+                        reporter
+                            .info("  playhead is inside the gap; letting the player re-decrypt");
                         idle = 0;
                         reporter.sleep(options.poll);
                         continue;

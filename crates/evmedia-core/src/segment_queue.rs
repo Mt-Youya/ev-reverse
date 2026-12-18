@@ -48,7 +48,9 @@ pub async fn run(
     decrypt_jobs: usize,
     mut on_segment: impl FnMut(SegmentOutcome) -> Result<()>,
 ) -> Result<()> {
-    let client = reqwest::Client::builder().user_agent("evmedia/0.1").build()?;
+    let client = reqwest::Client::builder()
+        .user_agent("evmedia/0.1")
+        .build()?;
     let downloads = Arc::new(Semaphore::new(download_jobs.max(1)));
     let decrypts = Arc::new(Semaphore::new(decrypt_jobs.max(1)));
     let mut pending = FuturesUnordered::new();
@@ -58,26 +60,57 @@ pub async fn run(
         let downloads = downloads.clone();
         let decrypts = decrypts.clone();
         pending.push(async move {
-            let lesson = task.lesson.clone(); let index = task.manifest.index;
+            let lesson = task.lesson.clone();
+            let index = task.manifest.index;
             let mut last = None;
             for attempt in 0..3 {
                 let outcome = async {
-                    let _download = downloads.clone().acquire_owned().await.expect("download queue stays open");
-                    download_segment(client.clone(), task.remote.clone(), task.target.clone()).await?;
+                    let _download = downloads
+                        .clone()
+                        .acquire_owned()
+                        .await
+                        .expect("download queue stays open");
+                    download_segment(client.clone(), task.remote.clone(), task.target.clone())
+                        .await?;
                     drop(_download);
-                    let _decrypt = decrypts.clone().acquire_owned().await.expect("decrypt queue stays open");
-                    let target = task.target.clone(); let mut manifest = task.manifest.clone();
+                    let _decrypt = decrypts
+                        .clone()
+                        .acquire_owned()
+                        .await
+                        .expect("decrypt queue stays open");
+                    let target = task.target.clone();
+                    let mut manifest = task.manifest.clone();
                     tokio::task::spawn_blocking(move || {
-                        let encrypted = std::fs::read(&target).with_context(|| format!("read downloaded segment {}", target.display()))?;
+                        let encrypted = std::fs::read(&target).with_context(|| {
+                            format!("read downloaded segment {}", target.display())
+                        })?;
                         // The signed list has key material but not an encrypted fingerprint.
                         manifest.encrypted_sha256 = sha256_hex(&encrypted);
                         decode_segment(&encrypted, &manifest)
-                    }).await.context("decrypt worker panicked")?
-                }.await;
-                match outcome { Ok(bytes) => return SegmentOutcome { lesson, index, result: Ok(bytes) }, Err(error) => last = Some(error) }
-                if attempt < 2 { tokio::time::sleep(std::time::Duration::from_secs(1 << attempt)).await; }
+                    })
+                    .await
+                    .context("decrypt worker panicked")?
+                }
+                .await;
+                match outcome {
+                    Ok(bytes) => {
+                        return SegmentOutcome {
+                            lesson,
+                            index,
+                            result: Ok(bytes),
+                        }
+                    }
+                    Err(error) => last = Some(error),
+                }
+                if attempt < 2 {
+                    tokio::time::sleep(std::time::Duration::from_secs(1 << attempt)).await;
+                }
             }
-            SegmentOutcome { lesson, index, result: Err(last.expect("three attempts ran").to_string()) }
+            SegmentOutcome {
+                lesson,
+                index,
+                result: Err(last.expect("three attempts ran").to_string()),
+            }
         });
     }
 

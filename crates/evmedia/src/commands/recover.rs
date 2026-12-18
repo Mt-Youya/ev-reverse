@@ -1,10 +1,11 @@
 //! Windows-only recovery from an existing EVPlayer2 process.
 
 use anyhow::Result;
-use evmedia_contract::{Event, RecoverArgs, Reporter, Stage, StageState};
+use evmedia_contract::{RecoverArgs, Reporter};
 
 #[cfg(windows)]
 pub(crate) fn run(args: RecoverArgs, reporter: &Reporter) -> Result<()> {
+    use evmedia_contract::{Event, Stage, StageState};
     use evmedia_core::{keyscan, keyscan::KeyEntry, media};
     use std::time::Duration;
 
@@ -21,7 +22,12 @@ pub(crate) fn run(args: RecoverArgs, reporter: &Reporter) -> Result<()> {
     reporter.event(&Event::Stage {
         name: Stage::Scan,
         state: StageState::Begin,
-        detail: if args.sweep { "sweeping the playhead" } else { "reading keys" }.to_string(),
+        detail: if args.sweep {
+            "sweeping the playhead"
+        } else {
+            "reading keys"
+        }
+        .to_string(),
     });
 
     if args.sweep {
@@ -31,15 +37,23 @@ pub(crate) fn run(args: RecoverArgs, reporter: &Reporter) -> Result<()> {
             idle_rounds: args.sweep_idle,
             ..Default::default()
         };
-        let gained = evmedia_win::sweep::collect(player, &args.cache, &mut library, &options, reporter)?;
+        let gained =
+            evmedia_win::sweep::collect(player, &args.cache, &mut library, &options, reporter)?;
         reporter.info(format!("the sweep added {gained} key(s)"));
     } else {
         let candidates = player.hex_candidates();
-        reporter.info(format!("{} 32-hex candidate(s) in memory", candidates.len()));
+        reporter.info(format!(
+            "{} 32-hex candidate(s) in memory",
+            candidates.len()
+        ));
         let found = player.recover_pairs(&args.cache, &candidates, &library);
         reporter.info(format!("{} key(s) live right now", found.len()));
         for (file, key) in found {
-            library.entry(file).or_insert(KeyEntry { key, index: None, lesson: None });
+            library.entry(file).or_insert(KeyEntry {
+                key,
+                index: None,
+                lesson: None,
+            });
         }
         player.fill_metadata(&mut library);
     }
@@ -69,7 +83,10 @@ pub(crate) fn run(args: RecoverArgs, reporter: &Reporter) -> Result<()> {
         };
         let dec_dir = lesson_dir.join("dec");
         let written = keyscan::decrypt_into(&args.cache, &dec_dir, &group.entries)?;
-        reporter.info(format!("lesson {lesson}: decrypted {written}/{} segment(s)", group.entries.len()));
+        reporter.info(format!(
+            "lesson {lesson}: decrypted {written}/{} segment(s)",
+            group.entries.len()
+        ));
         if !group.placed {
             reporter.info(format!(
                 "  lesson {lesson} is not merged: its segments have no index the player can still \

@@ -300,7 +300,10 @@ mod tests {
         let catalog: Catalog = serde_json::from_str(nested).unwrap();
         let found = catalog.selected(&["1:1".to_string()]);
         assert_eq!(found.len(), 1);
-        assert_eq!(found[0].path, vec!["前端课程".to_string(), "求职之道".to_string()]);
+        assert_eq!(
+            found[0].path,
+            vec!["前端课程".to_string(), "求职之道".to_string()]
+        );
 
         // And it agrees with what the flattened list says, since the screen and the export read the
         // same tree two different ways.
@@ -332,8 +335,14 @@ mod tests {
         let catalog = sample();
         let wire = serde_json::to_value(&catalog).unwrap();
         let video = &wire["roots"][0]["children"][0]["video"];
-        assert!(video["durationSeconds"].is_number(), "the view reads durationSeconds: {video}");
-        assert!(video.get("duration_seconds").is_none(), "snake_case leaked into the wire: {video}");
+        assert!(
+            video["durationSeconds"].is_number(),
+            "the view reads durationSeconds: {video}"
+        );
+        assert!(
+            video.get("duration_seconds").is_none(),
+            "snake_case leaked into the wire: {video}"
+        );
         assert_eq!(video["id"], "315187:903780");
         // And the parse of that same wire form works, so the round trip is closed.
         let back: Catalog = serde_json::from_value(wire).unwrap();

@@ -1,13 +1,13 @@
-# Interpreter for the data scripts. `python` on PATH is the Microsoft Store stub
-# on this host, so name a real one: an already-activated conda environment wins,
-# otherwise this host's Anaconda base (where boto3/requests/bs4 live).
-# Override per run: make refresh-courses PYTHON=C:/path/to/python.exe
-PYTHON ?= $(or $(if $(CONDA_PREFIX),$(CONDA_PREFIX)/python.exe),D:/DevelopmentTools/Anaconda/python.exe)
-
-.PHONY: build refresh-courses
+.PHONY: build test publish-status serve
 
 build:
-	cargo build --release -p evmedia-gui -p evmedia
+	cargo build --release --workspace
 
-refresh-courses:
-	$(PYTHON) tools/courses_json.py
+test:
+	cargo test --workspace
+
+publish-status:
+	cargo run --release -p evmedia-publish -- r2-status
+
+serve:
+	cargo run --release -p evmedia-publish -- serve

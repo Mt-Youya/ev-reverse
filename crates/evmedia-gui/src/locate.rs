@@ -8,7 +8,11 @@ use crate::config;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-const EXE: &str = if cfg!(windows) { "evmedia.exe" } else { "evmedia" };
+const EXE: &str = if cfg!(windows) {
+    "evmedia.exe"
+} else {
+    "evmedia"
+};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -59,7 +63,10 @@ pub fn resolve(override_path: Option<&str>) -> Result<(PathBuf, &'static str), S
 }
 
 pub fn version_of(cli: &Path) -> Option<String> {
-    let output = std::process::Command::new(cli).arg("--version").output().ok()?;
+    let output = std::process::Command::new(cli)
+        .arg("--version")
+        .output()
+        .ok()?;
     if !output.status.success() {
         return None;
     }

@@ -1,0 +1,22 @@
+[package]
+name = "evmedia-publish"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CLI and live progress HTTP server facade for R2 and Bilibili course-media publishing"
+
+[lib]
+name = "evmedia_publish"
+path = "src/lib.rs"
+
+[[bin]]
+name = "evmedia-publish"
+path = "src/main.rs"
+
+[dependencies]
+evmedia-publish-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["net", "time"] }

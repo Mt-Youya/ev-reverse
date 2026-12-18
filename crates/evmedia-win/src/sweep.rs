@@ -46,7 +46,12 @@ pub struct SweepOptions {
 
 impl Default for SweepOptions {
     fn default() -> Self {
-        Self { batch: 60, gap: Duration::from_millis(100), idle_rounds: 3, max_rounds: 400 }
+        Self {
+            batch: 60,
+            gap: Duration::from_millis(100),
+            idle_rounds: 3,
+            max_rounds: 400,
+        }
     }
 }
 
@@ -61,7 +66,11 @@ fn absorb_live(player: &Player, library: &mut Library) -> usize {
     for (index, (file, key)) in player.active_keys() {
         match library.entry(file) {
             Entry::Vacant(slot) => {
-                slot.insert(KeyEntry { key, index: Some(index), lesson: None });
+                slot.insert(KeyEntry {
+                    key,
+                    index: Some(index),
+                    lesson: None,
+                });
                 gained += 1;
             }
             Entry::Occupied(mut slot) => {
@@ -86,11 +95,19 @@ fn absorb_candidates(
     library: &mut Library,
     tested: &mut BTreeSet<String>,
 ) -> usize {
-    let fresh: BTreeSet<String> = player.hex_candidates().difference(tested).cloned().collect();
+    let fresh: BTreeSet<String> = player
+        .hex_candidates()
+        .difference(tested)
+        .cloned()
+        .collect();
     tested.extend(fresh.iter().cloned());
     let before = library.len();
     for (file, key) in player.recover_pairs(cache, &fresh, library) {
-        library.entry(file).or_insert(KeyEntry { key, index: None, lesson: None });
+        library.entry(file).or_insert(KeyEntry {
+            key,
+            index: None,
+            lesson: None,
+        });
     }
     library.len() - before
 }

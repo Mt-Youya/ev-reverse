@@ -105,7 +105,11 @@ impl Playlist {
         Ok(DownloadManifest {
             version: 1,
             course_title: self.d_p.clone(),
-            videos: vec![RemoteVideo { id: "lesson".to_string(), relative_path: String::new(), segments }],
+            videos: vec![RemoteVideo {
+                id: "lesson".to_string(),
+                relative_path: String::new(),
+                segments,
+            }],
         })
     }
 }
@@ -125,7 +129,10 @@ pub fn summarize(list: &Playlist) -> Result<PlaylistSummary> {
     }
     let mut indexes: Vec<u32> = list.k_l.iter().map(|entry| entry.idx).collect();
     indexes.sort_unstable();
-    let contiguous = indexes.iter().enumerate().all(|(at, index)| *index == at as u32);
+    let contiguous = indexes
+        .iter()
+        .enumerate()
+        .all(|(at, index)| *index == at as u32);
     if !contiguous {
         bail!(
             "segment indexes are not a contiguous 0..n range ({} of them, {}..{}); the list is \

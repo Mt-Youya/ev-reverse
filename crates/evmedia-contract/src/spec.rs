@@ -61,7 +61,10 @@ pub fn describe() -> Vec<CommandSpec> {
         .get_subcommands()
         .map(|sub| CommandSpec {
             name: sub.get_name().to_string(),
-            about: sub.get_about().map(|about| about.to_string()).unwrap_or_default(),
+            about: sub
+                .get_about()
+                .map(|about| about.to_string())
+                .unwrap_or_default(),
             args: sub
                 .get_arguments()
                 .filter_map(|arg| {
@@ -79,7 +82,10 @@ pub fn describe() -> Vec<CommandSpec> {
                             || default.as_deref().is_some_and(|d| d.parse::<f64>().is_ok()));
                     Some(ArgSpec {
                         long: arg.get_long().map(str::to_string),
-                        help: arg.get_help().map(|help| help.to_string()).unwrap_or_default(),
+                        help: arg
+                            .get_help()
+                            .map(|help| help.to_string())
+                            .unwrap_or_default(),
                         required: arg.is_required_set(),
                         positional: arg.is_positional(),
                         numeric,

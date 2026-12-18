@@ -79,12 +79,17 @@ impl Player {
                 if pointer < low || pointer >= high {
                     continue;
                 }
-                let Some(object) = self.read(chunk_base + offset, CONTEXT_SIZE) else { continue };
-                let Some(file) = self.string_field(&object, OFF_FILE) else { continue };
+                let Some(object) = self.read(chunk_base + offset, CONTEXT_SIZE) else {
+                    continue;
+                };
+                let Some(file) = self.string_field(&object, OFF_FILE) else {
+                    continue;
+                };
                 if !file.ends_with(".ts") {
                     continue;
                 }
-                let index = u32::from_le_bytes(object[OFF_INDEX..OFF_INDEX + 4].try_into().unwrap());
+                let index =
+                    u32::from_le_bytes(object[OFF_INDEX..OFF_INDEX + 4].try_into().unwrap());
                 out.insert(file, index);
             }
         });
@@ -115,15 +120,22 @@ impl Player {
                 if pointer < low || pointer >= high {
                     continue;
                 }
-                let Some(object) = self.read(chunk_base + offset, CONTEXT_SIZE) else { continue };
-                let Some(file) = self.string_field(&object, OFF_FILE) else { continue };
+                let Some(object) = self.read(chunk_base + offset, CONTEXT_SIZE) else {
+                    continue;
+                };
+                let Some(file) = self.string_field(&object, OFF_FILE) else {
+                    continue;
+                };
                 if !file.ends_with(".ts") {
                     continue;
                 }
                 let schedule: [u8; 32] =
                     object[OFF_SCHEDULE..OFF_SCHEDULE + 32].try_into().unwrap();
-                let Some(key) = schedule_to_key(&schedule) else { continue };
-                let index = u32::from_le_bytes(object[OFF_INDEX..OFF_INDEX + 4].try_into().unwrap());
+                let Some(key) = schedule_to_key(&schedule) else {
+                    continue;
+                };
+                let index =
+                    u32::from_le_bytes(object[OFF_INDEX..OFF_INDEX + 4].try_into().unwrap());
                 out.insert(index, (file, key));
             }
         });
@@ -183,7 +195,16 @@ impl Player {
         let mut library: Library = self
             .recover_pairs(dir, &candidates, &Library::new())
             .into_iter()
-            .map(|(file, key)| (file, KeyEntry { key, index: None, lesson: None }))
+            .map(|(file, key)| {
+                (
+                    file,
+                    KeyEntry {
+                        key,
+                        index: None,
+                        lesson: None,
+                    },
+                )
+            })
             .collect();
         self.fill_metadata(&mut library);
         library
@@ -230,7 +251,8 @@ impl Player {
                     continue;
                 };
                 if url.contains(".evplayer.cn/") && url.contains("sign=") {
-                    out.entry(name.to_string()).or_insert_with(|| url.to_string());
+                    out.entry(name.to_string())
+                        .or_insert_with(|| url.to_string());
                 }
             }
         });
@@ -242,7 +264,9 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
     }
-    haystack.windows(needle.len()).position(|window| window == needle)
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
 }
 
 /// Call `visit` with the start offset of every run of exactly 32 hex characters.
@@ -277,7 +301,9 @@ fn is_url_byte(byte: u8) -> bool {
 fn looks_like_segment(name: &str) -> bool {
     name.len() > 40
         && name.ends_with(".ts")
-        && name[..name.len() - 3].bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+        && name[..name.len() - 3]
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
 }
 
 /// Pull `<name>.ts?…&sid=<lesson>&…` pairs out of one chunk of memory.
@@ -287,7 +313,9 @@ fn collect_lessons(bytes: &[u8], out: &mut HashMap<String, String>) {
         // `hit` lands on the ".ts?bid=" of a signed URL; +3 covers the extension.
         let at = from + hit + 3;
         from = at;
-        let Some(name) = name_before(bytes, at) else { continue };
+        let Some(name) = name_before(bytes, at) else {
+            continue;
+        };
         // Lossy, not strict: the URL is immediately followed by arbitrary heap bytes that are not
         // valid UTF-8, and a strict decode fails on them -- which silently discards every lesson
         // while still counting every needle hit. The `sid=` parameter is ASCII and always comes
@@ -302,7 +330,9 @@ fn collect_lessons(bytes: &[u8], out: &mut HashMap<String, String>) {
 /// The filename ending at `end`, or `None` when it does not look like a segment name.
 fn name_before(bytes: &[u8], end: usize) -> Option<String> {
     let search_from = end.saturating_sub(128);
-    let slash = bytes[search_from..end].iter().rposition(|byte| *byte == b'/')?;
+    let slash = bytes[search_from..end]
+        .iter()
+        .rposition(|byte| *byte == b'/')?;
     let name = std::str::from_utf8(&bytes[search_from + slash + 1..end]).ok()?;
     looks_like_segment(name).then(|| name.to_string())
 }
@@ -313,7 +343,10 @@ fn name_before(bytes: &[u8], end: usize) -> Option<String> {
 /// `&`; looking for `sid=` finds the parameter either way.
 fn sid_of(text: &str) -> Option<String> {
     let at = text.find("sid=")? + 4;
-    let digits: String = text[at..].chars().take_while(char::is_ascii_digit).collect();
+    let digits: String = text[at..]
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
     (!digits.is_empty()).then_some(digits)
 }
 
@@ -330,7 +363,8 @@ mod tests {
         let mut out = HashMap::new();
         collect_lessons(SIGNED, &mut out);
         assert_eq!(
-            out.get("119354-333c99e0-4045-4224-8c40-fb511d8450d6.ts").map(String::as_str),
+            out.get("119354-333c99e0-4045-4224-8c40-fb511d8450d6.ts")
+                .map(String::as_str),
             Some("1113723"),
             "heap bytes were {:?}",
             String::from_utf8_lossy(SIGNED)
@@ -354,7 +388,8 @@ mod tests {
         let mut out = HashMap::new();
         collect_lessons(&raw, &mut out);
         assert_eq!(
-            out.get("119354-333c99e0-4045-4224-8c40-fb511d8450d6.ts").map(String::as_str),
+            out.get("119354-333c99e0-4045-4224-8c40-fb511d8450d6.ts")
+                .map(String::as_str),
             Some("1113723")
         );
     }

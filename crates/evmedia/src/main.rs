@@ -3,14 +3,7 @@
 mod commands;
 
 use clap::Parser;
-use evmedia_contract::{
-    exit,
-    event::PROTOCOL_V1,
-    Cli,
-    Event,
-    Reporter,
-    Status,
-};
+use evmedia_contract::{event::PROTOCOL_V1, exit, Cli, Event, Reporter, Status};
 
 #[tokio::main]
 async fn main() {

@@ -217,7 +217,9 @@ pub fn run(queue: &Queue, sink: &Arc<dyn Sink>, cli: &str, options: &Options, co
                 .cloned()
                 .collect();
             for id in merge_ids {
-                if let Some(process) = spawn(queue, sink, cli, options, &id, ExportPhase::Merge, count) {
+                if let Some(process) =
+                    spawn(queue, sink, cli, options, &id, ExportPhase::Merge, count)
+                {
                     ready_to_merge.remove(&id);
                     merges.insert(id, process);
                 }
@@ -230,7 +232,9 @@ pub fn run(queue: &Queue, sink: &Arc<dyn Sink>, cli: &str, options: &Options, co
                 .cloned()
                 .collect();
             for id in publish_ids {
-                if let Some(process) = spawn(queue, sink, cli, options, &id, ExportPhase::Publish, count) {
+                if let Some(process) =
+                    spawn(queue, sink, cli, options, &id, ExportPhase::Publish, count)
+                {
                     ready_to_publish.remove(&id);
                     publishes.insert(id, process);
                 }
@@ -249,7 +253,8 @@ pub fn run(queue: &Queue, sink: &Arc<dyn Sink>, cli: &str, options: &Options, co
                 .cloned()
                 .collect();
             for id in download_ids {
-                if let Some(process) = spawn(queue, sink, cli, options, &id, ExportPhase::Download, count)
+                if let Some(process) =
+                    spawn(queue, sink, cli, options, &id, ExportPhase::Download, count)
                 {
                     downloads.insert(id, process);
                 }

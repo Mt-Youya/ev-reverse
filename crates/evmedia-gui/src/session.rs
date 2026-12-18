@@ -42,8 +42,8 @@ pub fn inspect(path: &Path) -> Result<Summary, String> {
     let bytes = std::fs::read(path).map_err(|error| format!("读取会话文件失败：{error}"))?;
     let value: Value = serde_json::from_slice(crate::strip_bom(&bytes))
         .map_err(|error| format!("会话文件不是 JSON：{error}"))?;
-    let raw: Raw = serde_json::from_value(value)
-        .map_err(|error| format!("会话文件缺少字段：{error}"))?;
+    let raw: Raw =
+        serde_json::from_value(value).map_err(|error| format!("会话文件缺少字段：{error}"))?;
 
     // These three are exactly what `CatalogApi::new` refuses to work without; checking them here
     // turns "every video failed" into one message before anything starts.
@@ -89,8 +89,11 @@ mod tests {
 
     #[test]
     fn a_complete_session_is_accepted() {
-        let path = write("ok", r#"{"token":"Bearer abcdefghijklmnop","data_key":"0123456789abcdef",
-            "sign_secret":"s","machine_id":"m","busi_id":7,"account_id":119354}"#);
+        let path = write(
+            "ok",
+            r#"{"token":"Bearer abcdefghijklmnop","data_key":"0123456789abcdef",
+            "sign_secret":"s","machine_id":"m","busi_id":7,"account_id":119354}"#,
+        );
         let summary = inspect(&path).unwrap();
         assert_eq!(summary.account_id, Some(119354));
         assert!(summary.token_hint.starts_with("abcdefgh"));
@@ -100,10 +103,16 @@ mod tests {
 
     #[test]
     fn the_three_fields_the_cli_needs_are_checked_here() {
-        let short_key = write("key", r#"{"token":"t","data_key":"short","sign_secret":"s"}"#);
+        let short_key = write(
+            "key",
+            r#"{"token":"t","data_key":"short","sign_secret":"s"}"#,
+        );
         assert!(inspect(&short_key).unwrap_err().contains("16"));
 
-        let no_token = write("token", r#"{"token":"","data_key":"0123456789abcdef","sign_secret":"s"}"#);
+        let no_token = write(
+            "token",
+            r#"{"token":"","data_key":"0123456789abcdef","sign_secret":"s"}"#,
+        );
         assert!(inspect(&no_token).unwrap_err().contains("token"));
 
         let no_secret = write("secret", r#"{"token":"t","data_key":"0123456789abcdef"}"#);
@@ -112,8 +121,11 @@ mod tests {
 
     #[test]
     fn extra_fields_are_tolerated() {
-        let path = write("extra", r#"{"token":"t","data_key":"0123456789abcdef","sign_secret":"s",
-            "machine_id":"m","note":"the probe writes more than the CLI reads"}"#);
+        let path = write(
+            "extra",
+            r#"{"token":"t","data_key":"0123456789abcdef","sign_secret":"s",
+            "machine_id":"m","note":"the probe writes more than the CLI reads"}"#,
+        );
         assert!(inspect(&path).is_ok());
     }
 

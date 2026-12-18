@@ -36,9 +36,15 @@ fn a_lesson_with_a_hole_stays_partial_and_is_never_called_lesson_ts() {
     fixture.forget_url(&file);
     grab::run(&fixture, &options(&output), &Reporter::silent()).unwrap();
 
-    assert!(!output.join("lesson.ts").exists(), "a hole must not produce a complete-looking file");
+    assert!(
+        !output.join("lesson.ts").exists(),
+        "a hole must not produce a complete-looking file"
+    );
     let merged = std::fs::read(output.join("lesson.partial.ts")).expect("lesson.partial.ts");
-    let expected: Vec<u8> = [0usize, 1, 2, 4, 5].iter().flat_map(|i| plains[*i].clone()).collect();
+    let expected: Vec<u8> = [0usize, 1, 2, 4, 5]
+        .iter()
+        .flat_map(|i| plains[*i].clone())
+        .collect();
     assert_eq!(merged, expected);
 }
 
@@ -75,7 +81,10 @@ fn a_segment_that_cannot_be_decrypted_is_given_up_on_rather_than_retried_forever
     let file = fixture.file_of(1);
     let key = fixture.key_of(1);
     let mut broken = std::fs::read(output.join("enc").join(&file)).unwrap();
-    assert!(broken.len() > 944, "the fixture must extend past the key probe");
+    assert!(
+        broken.len() > 944,
+        "the fixture must extend past the key probe"
+    );
     for byte in broken[928..944].iter_mut() {
         *byte ^= 0xa5;
     }
@@ -91,18 +100,30 @@ fn a_segment_that_cannot_be_decrypted_is_given_up_on_rather_than_retried_forever
     opts.idle_limit = 40;
     let started = std::time::Instant::now();
     grab::run(&fixture, &opts, &reporter).unwrap();
-    assert!(started.elapsed() < Duration::from_secs(30), "the loop must not spin on a bad segment");
+    assert!(
+        started.elapsed() < Duration::from_secs(30),
+        "the loop must not spin on a bad segment"
+    );
 
     let attempts: Vec<usize> = events
         .lock()
         .unwrap()
         .iter()
         .filter_map(|event| match event {
-            Event::Segment { index: 1, state: SegmentState::Failed, attempt, .. } => Some(*attempt),
+            Event::Segment {
+                index: 1,
+                state: SegmentState::Failed,
+                attempt,
+                ..
+            } => Some(*attempt),
             _ => None,
         })
         .collect();
-    assert_eq!(attempts, vec![1, 2], "two attempts, then this segment is left alone");
+    assert_eq!(
+        attempts,
+        vec![1, 2],
+        "two attempts, then this segment is left alone"
+    );
     assert!(output.join("lesson.partial.ts").exists());
 }
 
@@ -160,7 +181,10 @@ fn ciphertext_is_fetched_without_any_key_existing_yet() {
     let bodies: HashMap<String, Vec<u8>> = (0..3)
         .map(|index| {
             let file = segment_name(index);
-            (format!("/{index}.ts"), std::fs::read(output.join("enc").join(&file)).unwrap())
+            (
+                format!("/{index}.ts"),
+                std::fs::read(output.join("enc").join(&file)).unwrap(),
+            )
         })
         .collect();
     std::fs::remove_dir_all(output.join("enc")).unwrap();

@@ -52,10 +52,15 @@ pub fn load_input(path: &std::path::Path) -> Result<DownloadManifest> {
             .with_context(|| format!("parse {} as a segment list", path.display()))?;
         return list.to_download_manifest();
     }
-    serde_json::from_value(value).with_context(|| format!("parse {} as a download manifest", path.display()))
+    serde_json::from_value(value)
+        .with_context(|| format!("parse {} as a download manifest", path.display()))
 }
 
-pub(crate) async fn download_segment(client: reqwest::Client, segment: RemoteSegment, target: PathBuf) -> Result<()> {
+pub(crate) async fn download_segment(
+    client: reqwest::Client,
+    segment: RemoteSegment,
+    target: PathBuf,
+) -> Result<()> {
     if !matches!(Url::parse(&segment.url)?.scheme(), "https" | "http") {
         bail!("unsupported URL scheme");
     }
@@ -64,7 +69,9 @@ pub(crate) async fn download_segment(client: reqwest::Client, segment: RemoteSeg
     }
     if target.exists() {
         if let Some(expected) = &segment.sha256 {
-            if hex::encode(Sha256::digest(tokio::fs::read(&target).await?)) == expected.to_lowercase() {
+            if hex::encode(Sha256::digest(tokio::fs::read(&target).await?))
+                == expected.to_lowercase()
+            {
                 return Ok(());
             }
         } else {
@@ -106,7 +113,9 @@ pub async fn download_all(
     if manifest.version != 1 {
         bail!("unsupported download manifest version");
     }
-    let client = reqwest::Client::builder().user_agent("evmedia/0.1").build()?;
+    let client = reqwest::Client::builder()
+        .user_agent("evmedia/0.1")
+        .build()?;
     let gate = Arc::new(Semaphore::new(parallel.max(1)));
     reporter.event(&Event::Stage {
         name: Stage::Download,
@@ -114,7 +123,11 @@ pub async fn download_all(
         detail: String::new(),
     });
 
-    let total: usize = manifest.videos.iter().map(|video| video.segments.len()).sum();
+    let total: usize = manifest
+        .videos
+        .iter()
+        .map(|video| video.segments.len())
+        .sum();
     let mut started = 0usize;
     let mut completed = 0usize;
     let mut failures: Vec<String> = Vec::new();
@@ -140,7 +153,10 @@ pub async fn download_all(
             pending.push(async move {
                 // Acquire while futures are polled, otherwise scheduling more than `parallel`
                 // segments waits for a permit that no pending download can release.
-                let _permit = gate.acquire_owned().await.expect("download gate stays open");
+                let _permit = gate
+                    .acquire_owned()
+                    .await
+                    .expect("download gate stays open");
                 (index, url, download_segment(client, segment, target).await)
             });
         }
@@ -178,7 +194,11 @@ pub async fn download_all(
         detail: format!("{completed}/{started} segment(s) of {total}"),
     });
     if !failures.is_empty() {
-        bail!("{} download task(s) failed:\n{}", failures.len(), failures.join("\n"));
+        bail!(
+            "{} download task(s) failed:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
     }
     if reporter.stopped() {
         reporter.info("stopped on request; completed segments are kept");

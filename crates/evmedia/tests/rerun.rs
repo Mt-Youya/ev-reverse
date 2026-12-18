@@ -31,7 +31,10 @@ fn clearing_an_intermediate_is_idempotent_and_a_real_failure_is_not_swallowed() 
     assert!(clear(&merged).is_ok());
 
     std::fs::write(&merged, b"the previous merge").unwrap();
-    assert!(clear(&merged).is_ok(), "a leftover intermediate must not fail the rerun");
+    assert!(
+        clear(&merged).is_ok(),
+        "a leftover intermediate must not fail the rerun"
+    );
     assert!(!merged.exists());
 
     // Clearing again is still not an error, so a retry after a retry is safe.

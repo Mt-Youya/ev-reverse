@@ -38,9 +38,17 @@ pub const LIST_ENDPOINT: &str = "/student/getPlayTimeKeySignEVS20260515";
 
 /// The fields the signature covers: every field the request carries except `sign` itself, in name
 /// order.
-const SIGNED_FIELDS: [&str; 9] =
-    ["app_version", "evs_playkey", "need_zip", "os_name", "platform", "platform_type", "req_time",
-     "ts_liststr", "type"];
+const SIGNED_FIELDS: [&str; 9] = [
+    "app_version",
+    "evs_playkey",
+    "need_zip",
+    "os_name",
+    "platform",
+    "platform_type",
+    "req_time",
+    "ts_liststr",
+    "type",
+];
 
 /// What the player appends before hashing, and the reason rebuilding the signature from the request
 /// alone never matched: it is signed with a **secret the request does not carry**.
@@ -153,7 +161,7 @@ impl ListRequest {
 fn pkcs7(plain: &[u8]) -> Vec<u8> {
     let pad = 16 - (plain.len() % 16);
     let mut buffer = plain.to_vec();
-    buffer.extend(std::iter::repeat(pad as u8).take(pad));
+    buffer.extend(std::iter::repeat_n(pad as u8, pad));
     buffer
 }
 
@@ -185,7 +193,10 @@ pub fn decrypt_result(result: &str) -> Result<Value> {
     } else {
         buffer
     };
-    let end = plain.iter().rposition(|byte| *byte == b'}').unwrap_or(plain.len());
+    let end = plain
+        .iter()
+        .rposition(|byte| *byte == b'}')
+        .unwrap_or(plain.len());
     serde_json::from_slice(&plain[..=end]).context("result is not JSON")
 }
 
@@ -210,7 +221,8 @@ pub fn open_envelope(body: &[u8]) -> Result<Value> {
 /// This is the one thing a capture is still good for here, and it saves retyping a 280-character
 /// play key that rotates per session: the body is decryptable with the same constant the rest of
 /// this module uses.
-pub fn request_fields(body: &[u8]) -> Result<(String, String)> {    use base64::Engine as _;
+pub fn request_fields(body: &[u8]) -> Result<(String, String)> {
+    use base64::Engine as _;
     let envelope: Value = serde_json::from_slice(body).context("captured body is not JSON")?;
     let params = envelope
         .get("params")
@@ -228,10 +240,19 @@ pub fn request_fields(body: &[u8]) -> Result<(String, String)> {    use base64::
         .map_err(|_| anyhow!("invalid AES-128 key"))?
         .decrypt_padded_mut::<NoPadding>(&mut buffer)
         .map_err(|_| anyhow!("AES-128 decryption failed"))?;
-    let end = buffer.iter().rposition(|byte| *byte == b'}').unwrap_or(buffer.len());
+    let end = buffer
+        .iter()
+        .rposition(|byte| *byte == b'}')
+        .unwrap_or(buffer.len());
     let fields: Value = serde_json::from_slice(&buffer[..=end]).context("params is not JSON")?;
-    let playkey = fields.get("evs_playkey").and_then(Value::as_str).unwrap_or_default();
-    let liststr = fields.get("ts_liststr").and_then(Value::as_str).unwrap_or_default();
+    let playkey = fields
+        .get("evs_playkey")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let liststr = fields
+        .get("ts_liststr")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     if playkey.is_empty() || liststr.is_empty() {
         bail!("captured request has no play key or segment list");
     }

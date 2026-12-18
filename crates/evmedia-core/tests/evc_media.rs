@@ -40,10 +40,12 @@ fn protected_video_is_recovered_and_fully_verified() {
     };
     let (reporter, events) = Reporter::capturing();
     let leaked_partial = std::thread::scope(|scope| {
-        let job = scope.spawn(|| verified_media::publish(
-            &sample, &vod, &options, &work, &reporter));
-        let partial = options.output.with_file_name(format!("{}.partial.mp4",
-            options.output.file_stem().unwrap().to_string_lossy()));
+        let job =
+            scope.spawn(|| verified_media::publish(&sample, &vod, &options, &work, &reporter));
+        let partial = options.output.with_file_name(format!(
+            "{}.partial.mp4",
+            options.output.file_stem().unwrap().to_string_lossy()
+        ));
         let mut leaked = false;
         while !job.is_finished() {
             leaked |= partial.exists();
@@ -52,7 +54,10 @@ fn protected_video_is_recovered_and_fully_verified() {
         job.join().unwrap().unwrap();
         leaked
     });
-    assert!(!leaked_partial, "unverified MP4 appeared in the finished-output directory");
+    assert!(
+        !leaked_partial,
+        "unverified MP4 appeared in the finished-output directory"
+    );
     assert!(events.lock().unwrap().iter().any(|event| matches!(event,
         evmedia_contract::Event::Stage { detail, .. } if detail.contains("正在转换视频"))));
     let result = Command::new("ffmpeg")
@@ -70,7 +75,9 @@ fn protected_video_is_recovered_and_fully_verified() {
         serde_json::from_slice(&std::fs::read(work.join("report-mp4.json")).unwrap()).unwrap();
     assert_eq!(report["full_decode_verified"], true);
     let expected: u32 = std::env::var("EVMEDIA_EVC_CONTEXT")
-        .unwrap_or_else(|_| "18".into()).parse().unwrap();
+        .unwrap_or_else(|_| "18".into())
+        .parse()
+        .unwrap();
     assert_eq!(report["evc_context"], expected);
     if std::env::var_os("EVMEDIA_EVC_KEEP").is_none() {
         std::fs::remove_dir_all(work).unwrap();

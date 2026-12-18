@@ -16,18 +16,44 @@ fn path(value: &str) -> PathBuf {
 /// A maximally-populated command for each subcommand: every flag set, every option non-default.
 fn sample(name: &str) -> Command {
     match name {
-        "tree" => Command::Tree(TreeArgs { catalog: path("examples/catalog.json") }),
-        "catalog" => Command::Catalog(CatalogArgs { session: path("session.json"), account: 119354,
-            output: path("catalog") }),
-        "download-evs" => Command::DownloadEvs(DownloadEvsArgs { session: path("session.json"),
-            account: 119354, course: 315187, file: 903780, output: path("lesson.evs") }),
-        "export-evs" => Command::ExportEvs(ExportEvsArgs { session: path("session.json"),
-            account: 119354, course: 315187, file: 903780, output: path("lesson.mp4"),
-            work: path("work"), jobs: 4, ffmpeg: "ffmpeg".into(), ffprobe: "ffprobe".into(),
-            force: true, phase: ExportPhase::Download }),
-        "export-batch" => Command::ExportBatch(ExportBatchArgs { session: path("session.json"),
-            account: 119354, plan: path("batch-plan.json"), download_jobs: 6, decrypt_jobs: 2,
-            ffmpeg: "ffmpeg".into(), ffprobe: "ffprobe".into(), force: true }),
+        "tree" => Command::Tree(TreeArgs {
+            catalog: path("examples/catalog.json"),
+        }),
+        "catalog" => Command::Catalog(CatalogArgs {
+            session: path("session.json"),
+            account: 119354,
+            output: path("catalog"),
+        }),
+        "download-evs" => Command::DownloadEvs(DownloadEvsArgs {
+            session: path("session.json"),
+            account: 119354,
+            course: 315187,
+            file: 903780,
+            output: path("lesson.evs"),
+        }),
+        "export-evs" => Command::ExportEvs(ExportEvsArgs {
+            session: path("session.json"),
+            account: 119354,
+            course: 315187,
+            file: 903780,
+            output: path("lesson.mp4"),
+            work: path("work"),
+            jobs: 4,
+            ffmpeg: "ffmpeg".into(),
+            ffprobe: "ffprobe".into(),
+            force: true,
+            phase: ExportPhase::Download,
+        }),
+        "export-batch" => Command::ExportBatch(ExportBatchArgs {
+            session: path("session.json"),
+            account: 119354,
+            plan: path("batch-plan.json"),
+            download_jobs: 6,
+            decrypt_jobs: 2,
+            ffmpeg: "ffmpeg".into(),
+            ffprobe: "ffprobe".into(),
+            force: true,
+        }),
         "download" => Command::Download(DownloadArgs {
             manifest: path("manifest.json"),
             output: path("out"),
@@ -68,9 +94,14 @@ fn sample(name: &str) -> Command {
             mp4: true,
         }),
         "export-video" => Command::ExportVideo(ExportArgs {
-            playlist: path("original.m3u8"), session: path("session.json"),
-            output: path("lesson.mkv"), work: path("work"), cache: Some(path("cache")),
-            jobs: 4, ffmpeg: "ffmpeg".into(), ffprobe: "ffprobe".into(),
+            playlist: path("original.m3u8"),
+            session: path("session.json"),
+            output: path("lesson.mkv"),
+            work: path("work"),
+            cache: Some(path("cache")),
+            jobs: 4,
+            ffmpeg: "ffmpeg".into(),
+            ffprobe: "ffprobe".into(),
         }),
         "adapters" => Command::Adapters(AdaptersArgs {}),
         "recover" => Command::Recover(RecoverArgs {
@@ -98,7 +129,11 @@ fn every_subcommand_round_trips_through_argv() {
         let command = sample(&spec.name);
         let argv = command.to_argv();
         assert_eq!(argv.first().map(String::as_str), Some(spec.name.as_str()));
-        assert_eq!(parse(&argv).command, command, "argv {argv:?} did not round-trip");
+        assert_eq!(
+            parse(&argv).command,
+            command,
+            "argv {argv:?} did not round-trip"
+        );
     }
 }
 
@@ -162,8 +197,21 @@ fn describe_covers_every_subcommand_the_parser_accepts() {
         .map(|sub| sub.get_name().to_string())
         .collect();
     assert_eq!(described, declared);
-    for expected in ["tree", "download", "decode-ev", "capture-ev", "derive", "fetch", "grab", "recover", "adapters"] {
-        assert!(described.contains(&expected.to_string()), "missing {expected}");
+    for expected in [
+        "tree",
+        "download",
+        "decode-ev",
+        "capture-ev",
+        "derive",
+        "fetch",
+        "grab",
+        "recover",
+        "adapters",
+    ] {
+        assert!(
+            described.contains(&expected.to_string()),
+            "missing {expected}"
+        );
     }
 }
 
@@ -173,7 +221,10 @@ fn the_gui_owned_flags_are_not_offered_as_fields() {
     for spec in describe() {
         for arg in &spec.args {
             assert!(
-                !matches!(arg.id.as_str(), "json_events" | "stop_file" | "help" | "version"),
+                !matches!(
+                    arg.id.as_str(),
+                    "json_events" | "stop_file" | "help" | "version"
+                ),
                 "{}: {} should not be a form field",
                 spec.name,
                 arg.id
@@ -196,17 +247,27 @@ fn reported_defaults_match_what_the_parser_applies() {
             .and_then(|arg| arg.default.clone())
     };
 
-    let Command::Grab(args) = parse(&["grab".to_string(), "--pid".to_string(), "7".to_string()]).command
+    let Command::Grab(args) =
+        parse(&["grab".to_string(), "--pid".to_string(), "7".to_string()]).command
     else {
         panic!("expected a grab command");
     };
-    assert_eq!(default_of("grab", "jobs").as_deref(), Some(args.jobs.to_string().as_str()));
-    assert_eq!(default_of("grab", "poll").as_deref(), Some(args.poll.to_string().as_str()));
+    assert_eq!(
+        default_of("grab", "jobs").as_deref(),
+        Some(args.jobs.to_string().as_str())
+    );
+    assert_eq!(
+        default_of("grab", "poll").as_deref(),
+        Some(args.poll.to_string().as_str())
+    );
     assert_eq!(
         default_of("grab", "idle_limit").as_deref(),
         Some(args.idle_limit.to_string().as_str())
     );
-    assert_eq!(default_of("grab", "attempts").as_deref(), Some(args.attempts.to_string().as_str()));
+    assert_eq!(
+        default_of("grab", "attempts").as_deref(),
+        Some(args.attempts.to_string().as_str())
+    );
     assert_eq!(
         default_of("grab", "sweep_gap_ms").as_deref(),
         Some(args.sweep_gap_ms.to_string().as_str())
@@ -216,8 +277,12 @@ fn reported_defaults_match_what_the_parser_applies() {
         Some(args.output.to_string_lossy().to_string().as_str())
     );
 
-    let Command::Download(args) =
-        parse(&["download".to_string(), "m.json".to_string(), "out".to_string()]).command
+    let Command::Download(args) = parse(&[
+        "download".to_string(),
+        "m.json".to_string(),
+        "out".to_string(),
+    ])
+    .command
     else {
         panic!("expected a download command");
     };

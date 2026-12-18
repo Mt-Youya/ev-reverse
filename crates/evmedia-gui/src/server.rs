@@ -40,20 +40,31 @@ struct AppSink<R: Runtime> {
 
 impl<R: Runtime> Sink for AppSink<R> {
     fn entry(&self, entry: &JobEntry) {
-        let _ = self.app.emit(EVENT_CHANNEL, Progress::Entry { entry: entry.clone() });
+        let _ = self.app.emit(
+            EVENT_CHANNEL,
+            Progress::Entry {
+                entry: Box::new(entry.clone()),
+            },
+        );
     }
 
     fn log(&self, id: &str, line: &str) {
         let _ = self.app.emit(
             EVENT_CHANNEL,
-            Progress::Log { id: id.to_string(), line: line.to_string() },
+            Progress::Log {
+                id: id.to_string(),
+                line: line.to_string(),
+            },
         );
     }
 
     fn event(&self, id: &str, event: &Event) {
         let _ = self.app.emit(
             EVENT_CHANNEL,
-            Progress::Protocol { id: id.to_string(), event: event.clone() },
+            Progress::Protocol {
+                id: id.to_string(),
+                event: event.clone(),
+            },
         );
     }
 
@@ -65,9 +76,17 @@ impl<R: Runtime> Sink for AppSink<R> {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Progress {
-    Entry { entry: JobEntry },
-    Log { id: String, line: String },
-    Protocol { id: String, event: Event },
+    Entry {
+        entry: Box<JobEntry>,
+    },
+    Log {
+        id: String,
+        line: String,
+    },
+    Protocol {
+        id: String,
+        event: Event,
+    },
     /// The batch ended: the window refetches the queue and finds `running: false`.
     Finished,
 }
@@ -101,7 +120,10 @@ pub struct Environment {
 /// handle. The lock is only ever held for the `Option` check, never while work happens.
 fn queue_of<R: Runtime>(app: &AppHandle<R>) -> queue::Queue {
     let state = app.state::<AppState>();
-    let mut guard = state.queue.lock().unwrap_or_else(|error| error.into_inner());
+    let mut guard = state
+        .queue
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     guard
         .get_or_insert_with(|| queue::Queue::new(Arc::new(AppSink { app: app.clone() })))
         .clone()
@@ -205,7 +227,11 @@ pub fn open_path(path: String) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+        let opener = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
         Command::new(opener)
             .arg(&target)
             .spawn()
@@ -252,7 +278,10 @@ pub async fn refresh_catalog(
 /// Turn a selection into the queue's rows without starting anything, so the window can show what a
 /// run will do — including which videos it will skip — before it commits.
 #[tauri::command]
-pub fn preview_export(settings: config::GuiConfig, ids: Vec<String>) -> Result<Vec<JobEntry>, String> {
+pub fn preview_export(
+    settings: config::GuiConfig,
+    ids: Vec<String>,
+) -> Result<Vec<JobEntry>, String> {
     let catalog = crate::refresh::catalog_at(&settings.root)?
         .ok_or_else(|| "还没有课程目录，请先刷新目录".to_string())?;
     let found = catalog.selected(&ids);
@@ -284,7 +313,12 @@ pub fn enqueue_export(
     let rows = preview_export(settings, ids)?;
     let queue = queue_of(&app);
     for row in &rows {
-        let _ = app.emit(EVENT_CHANNEL, Progress::Entry { entry: row.clone() });
+        let _ = app.emit(
+            EVENT_CHANNEL,
+            Progress::Entry {
+                entry: Box::new(row.clone()),
+            },
+        );
     }
     queue.set_rows(rows.clone());
     Ok(rows)
@@ -302,7 +336,10 @@ pub fn start_export(
     if !queue.has_pending() {
         return Err("队列里没有待导出的视频".to_string());
     }
-    let cli = locate::resolve(settings.cli_path.as_deref())?.0.display().to_string();
+    let cli = locate::resolve(settings.cli_path.as_deref())?
+        .0
+        .display()
+        .to_string();
     let options = settings.options()?;
     let workers = settings.workers.clamp(1, 16);
     let snapshot = queue.snapshot();

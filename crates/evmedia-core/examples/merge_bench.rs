@@ -33,9 +33,18 @@ const TS_PACKET: usize = 188;
 
 fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
-    let cache = PathBuf::from(args.next().unwrap_or_else(|| r"D:\EVPlayer2_download".into()));
-    let budget: usize = args.next().and_then(|value| value.parse().ok()).unwrap_or(300) << 20;
-    let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let cache = PathBuf::from(
+        args.next()
+            .unwrap_or_else(|| r"D:\EVPlayer2_download".into()),
+    );
+    let budget: usize = args
+        .next()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(300)
+        << 20;
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
     let root = std::env::temp_dir().join("evmedia-merge-bench");
     let enc = root.join("enc");
     let _ = fs::remove_dir_all(&root);
@@ -47,23 +56,48 @@ fn main() -> anyhow::Result<()> {
 
     let sources = lesson_files(&cache, budget)?;
     let bytes: u64 = sources.iter().map(|(_, size)| *size).sum();
-    println!("lesson       {} segments, {:.1} MiB", sources.len(), bytes as f64 / 1048576.0);
+    println!(
+        "lesson       {} segments, {:.1} MiB",
+        sources.len(),
+        bytes as f64 / 1048576.0
+    );
 
     let started = Instant::now();
     let segments = build_fixtures(&sources, &enc)?;
     println!("fixtures     {:.2} s\n", started.elapsed().as_secs_f64());
 
     let table = [
-        ("sequential merge (today)", time(|| sequential_merge(&segments, &enc, &root))),
-        ("decode_ev_parallel, 1 job", time(|| parallel_merge(&segments, &enc, &root, 1))),
-        ("decode_ev_parallel, all cores", time(|| parallel_merge(&segments, &enc, &root, cores))),
-        ("one valid_cipher pass", time(|| valid_cipher_pass(&segments, &enc))),
-        ("build_manifest_of (SHA-256)", time(|| manifest_pass(&segments, &enc))),
+        (
+            "sequential merge (today)",
+            time(|| sequential_merge(&segments, &enc, &root)),
+        ),
+        (
+            "decode_ev_parallel, 1 job",
+            time(|| parallel_merge(&segments, &enc, &root, 1)),
+        ),
+        (
+            "decode_ev_parallel, all cores",
+            time(|| parallel_merge(&segments, &enc, &root, cores)),
+        ),
+        (
+            "one valid_cipher pass",
+            time(|| valid_cipher_pass(&segments, &enc)),
+        ),
+        (
+            "build_manifest_of (SHA-256)",
+            time(|| manifest_pass(&segments, &enc)),
+        ),
         ("bare read (IO floor)", time(|| read_pass(&segments, &enc))),
-        ("bare AES-256-ECB (in memory)", time(|| aes_pass(&segments, &enc))),
+        (
+            "bare AES-256-ECB (in memory)",
+            time(|| aes_pass(&segments, &enc)),
+        ),
     ];
 
-    println!("{:<32} {:>9} {:>9} {:>10}", "phase", "seconds", "MiB/s", "vs today");
+    println!(
+        "{:<32} {:>9} {:>9} {:>10}",
+        "phase", "seconds", "MiB/s", "vs today"
+    );
     let baseline = table[0].1.as_secs_f64();
     for (name, elapsed) in table {
         let seconds = elapsed.as_secs_f64();
@@ -108,7 +142,7 @@ fn build_fixtures(sources: &[(String, u64)], enc: &Path) -> anyhow::Result<Vec<E
     for (index, (name, size)) in sources.iter().enumerate() {
         let plain_len = *size as usize / TS_PACKET * TS_PACKET;
         let mut plain = ts_plaintext(plain_len, index as u64);
-        plain.extend(std::iter::repeat(b'#').take(*size as usize - plain_len));
+        plain.extend(std::iter::repeat_n(b'#', *size as usize - plain_len));
 
         // The live key form: 32 hex characters used directly as 32 key bytes.
         let key_text = crypto::md5_hex(name.as_bytes());
@@ -139,7 +173,9 @@ fn ts_plaintext(len: usize, seed: u64) -> Vec<u8> {
         packet[0] = 0x47;
         packet[3] = 0x30; // adaptation-field control 3, which `decode_segment` demands
         for byte in &mut packet[4..] {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             *byte = (state >> 33) as u8;
         }
     }
@@ -173,13 +209,21 @@ fn manifest(segments: &[EvSegment]) -> EvManifest {
 fn sequential_merge(segments: &[EvSegment], enc: &Path, root: &Path) -> anyhow::Result<()> {
     let mut merged = fs::File::create(root.join("lesson.sequential.ts"))?;
     for item in segments {
-        merged.write_all(&decode::decode_segment(&fs::read(enc.join(&item.file))?, item)?)?;
+        merged.write_all(&decode::decode_segment(
+            &fs::read(enc.join(&item.file))?,
+            item,
+        )?)?;
     }
     merged.sync_all()?;
     Ok(())
 }
 
-fn parallel_merge(segments: &[EvSegment], enc: &Path, root: &Path, jobs: usize) -> anyhow::Result<()> {
+fn parallel_merge(
+    segments: &[EvSegment],
+    enc: &Path,
+    root: &Path,
+    jobs: usize,
+) -> anyhow::Result<()> {
     let output = root.join(format!("lesson.parallel.{jobs}.ts"));
     decode::decode_ev_parallel(enc, manifest(segments), &output, jobs, &Reporter::silent())?;
     fs::remove_file(output)?;
@@ -201,7 +245,8 @@ fn manifest_pass(segments: &[EvSegment], enc: &Path) -> anyhow::Result<()> {
     let keys: std::collections::HashMap<String, (u32, String)> = segments
         .iter()
         .map(|item| {
-            let key_text = String::from_utf8(hex::decode(&item.key_hex)?).expect("live key form is text");
+            let key_text =
+                String::from_utf8(hex::decode(&item.key_hex)?).expect("live key form is text");
             Ok((item.file.clone(), (item.index, key_text)))
         })
         .collect::<anyhow::Result<_>>()?;

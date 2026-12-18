@@ -32,11 +32,11 @@ struct Collect {
 
 impl Collect {
     fn notes(&self) -> Vec<String> {
-        self.logs.lock().unwrap().iter().map(|entry| entry.clone()).collect()
+        self.logs.lock().unwrap().iter().cloned().collect()
     }
 
     fn saw_event(&self, matches: impl Fn(&Event) -> bool) -> bool {
-        self.events.lock().unwrap().iter().any(|event| matches(event))
+        self.events.lock().unwrap().iter().any(matches)
     }
 }
 
@@ -79,7 +79,12 @@ impl Fixture {
             stub_tail_ms: 0,
         };
         std::fs::write(&options.session, "{}").unwrap();
-        Self { root, sink, queue, options }
+        Self {
+            root,
+            sink,
+            queue,
+            options,
+        }
     }
 
     fn item(&self, course: i64, file: i64, title: &str) -> JobItem {
@@ -90,7 +95,12 @@ impl Fixture {
             title: title.to_string(),
             duration_seconds: Some(60.0),
             path: vec!["chapter".into()],
-            output: evmedia_gui::plan::output_of(&self.root, &["chapter".to_string()], title, "mp4"),
+            output: evmedia_gui::plan::output_of(
+                &self.root,
+                &["chapter".to_string()],
+                title,
+                "mp4",
+            ),
             work: evmedia_gui::plan::work_of(&self.root, course, file),
         }
     }
@@ -102,7 +112,10 @@ impl Fixture {
             workers,
             STUB.to_string(),
         );
-        assert!(self.queue.wait_idle(Duration::from_secs(60)), "the queue never went idle");
+        assert!(
+            self.queue.wait_idle(Duration::from_secs(60)),
+            "the queue never went idle"
+        );
     }
 
     fn snapshot(&self) -> Snapshot {
@@ -143,7 +156,11 @@ fn a_batch_exports_every_selected_video_and_writes_its_output() {
     let snapshot = fixture.snapshot();
     assert_eq!(snapshot.items.len(), 3);
     for id in ["315187:903781", "315187:903782", "315187:903783"] {
-        assert_eq!(status_of(&snapshot, id), JobStatus::Complete, "{id} did not complete");
+        assert_eq!(
+            status_of(&snapshot, id),
+            JobStatus::Complete,
+            "{id} did not complete"
+        );
     }
     for output in &outputs {
         assert!(output.is_file(), "{} was not written", output.display());
@@ -151,7 +168,10 @@ fn a_batch_exports_every_selected_video_and_writes_its_output() {
     // Every job's own argv has to be visible: it is what the user copies to the terminal when a
     // video fails and they want to rerun it by hand.
     assert!(snapshot.items.iter().all(|entry| entry.argv.len() > 1));
-    assert!(snapshot.items.iter().all(|entry| entry.pid.is_none()), "a finished job kept its pid");
+    assert!(
+        snapshot.items.iter().all(|entry| entry.pid.is_none()),
+        "a finished job kept its pid"
+    );
 }
 
 /// A batch is worth running twice: the first pass writes everything, the second should recognise that
@@ -163,14 +183,23 @@ fn a_second_run_skips_what_is_already_there() {
         .map(|file| fixture.item(315187, 903780 + file, &format!("lesson {file}")))
         .collect();
     fixture.run(items.clone(), 2);
-    assert!(fixture.snapshot().items.iter().all(|entry| entry.status == JobStatus::Complete));
+    assert!(fixture
+        .snapshot()
+        .items
+        .iter()
+        .all(|entry| entry.status == JobStatus::Complete));
 
     fixture.run(items, 2);
 
     let snapshot = fixture.snapshot();
     assert_eq!(snapshot.items.len(), 2);
     for entry in &snapshot.items {
-        assert_eq!(entry.status, JobStatus::Skipped, "{} was not skipped", entry.item.id);
+        assert_eq!(
+            entry.status,
+            JobStatus::Skipped,
+            "{} was not skipped",
+            entry.item.id
+        );
     }
     // Nothing was spawned, so no process ever reported a pid.
     assert!(snapshot.items.iter().all(|entry| entry.pid.is_none()));
@@ -189,11 +218,18 @@ fn progress_reaches_the_window_while_a_video_is_still_running() {
     );
     assert!(fixture.sink.saw_event(|event| matches!(
         event,
-        Event::Progress { done: 4, segments: 4, .. }
+        Event::Progress {
+            done: 4,
+            segments: 4,
+            ..
+        }
     )));
     assert!(fixture.sink.saw_event(|event| matches!(
         event,
-        Event::Finished { status: evmedia_contract::Status::Complete, .. }
+        Event::Finished {
+            status: evmedia_contract::Status::Complete,
+            ..
+        }
     )));
 
     let entry = &fixture.snapshot().items[0];
@@ -210,7 +246,12 @@ fn a_run_that_never_reports_a_status_is_a_failure() {
     let item = fixture.item(315187, 999999, "a lesson with no playlist");
     // A program that exists but is not the CLI at all: it exits without saying anything.
     let silent = if cfg!(windows) { "cmd" } else { "true" };
-    fixture.queue.start(vec![row(item)], fixture.options.clone(), 1, silent.to_string());
+    fixture.queue.start(
+        vec![row(item)],
+        fixture.options.clone(),
+        1,
+        silent.to_string(),
+    );
     let _ = fixture.queue.wait_idle(Duration::from_secs(30));
 
     let snapshot = fixture.snapshot();
@@ -230,11 +271,16 @@ fn stopping_a_batch_keeps_the_rows_and_marks_them_cancelled() {
     // which is the case the graceful stop exists for.
     let mut options = fixture.options.clone();
     options.stub_tail_ms = 3000;
-    fixture.queue.start(vec![row(item)], options, 1, STUB.to_string());
+    fixture
+        .queue
+        .start(vec![row(item)], options, 1, STUB.to_string());
     // Let it start, then ask it to stop the way the window does.
     std::thread::sleep(Duration::from_millis(150));
     fixture.queue.stop();
-    assert!(fixture.queue.wait_idle(Duration::from_secs(30)), "the batch ignored the stop");
+    assert!(
+        fixture.queue.wait_idle(Duration::from_secs(30)),
+        "the batch ignored the stop"
+    );
 
     let snapshot = fixture.snapshot();
     assert_eq!(snapshot.items[0].status, JobStatus::Cancelled);
@@ -278,7 +324,12 @@ fn clearing_keeps_rows_that_still_have_work_in_them() {
 
     fixture.queue.clear_finished();
 
-    let left: Vec<_> = fixture.snapshot().items.iter().map(|e| e.item.id.clone()).collect();
+    let left: Vec<_> = fixture
+        .snapshot()
+        .items
+        .iter()
+        .map(|e| e.item.id.clone())
+        .collect();
     assert_eq!(
         left,
         vec!["315187:903781", "315187:903782", "315187:903784"],
@@ -321,8 +372,8 @@ fn a_catalog_file_the_cli_wrote_is_read_back() {
 #[test]
 fn a_missing_catalog_is_reported_and_a_missing_session_is_explained() {
     let root = std::env::temp_dir().join("evmedia-gui-no-catalog");
-    let error =
-        evmedia_gui::catalog::Catalog::load(&evmedia_gui::catalog::catalog_path(&root)).unwrap_err();
+    let error = evmedia_gui::catalog::Catalog::load(&evmedia_gui::catalog::catalog_path(&root))
+        .unwrap_err();
     assert!(error.contains("读取"), "unexpected error: {error}");
     let error = evmedia_gui::session::inspect(std::path::Path::new("nope.json")).unwrap_err();
     assert!(error.contains("会话文件"), "unexpected error: {error}");

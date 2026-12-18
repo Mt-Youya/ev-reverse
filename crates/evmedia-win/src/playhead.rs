@@ -76,7 +76,11 @@ unsafe extern "system" fn pick_window(hwnd: isize, lparam: isize) -> i32 {
 /// `None` means there is nothing to post to at all, which is a different failure from a key that is
 /// bound to nothing — and the one worth naming, because no amount of retrying fixes it.
 pub fn player_window(pid: u32) -> Option<isize> {
-    let mut pick = WindowPick { pid, best: 0, area: 0 };
+    let mut pick = WindowPick {
+        pid,
+        best: 0,
+        area: 0,
+    };
     unsafe { EnumWindows(Some(pick_window), &mut pick as *mut _ as isize) };
     (pick.best != 0).then_some(pick.best)
 }

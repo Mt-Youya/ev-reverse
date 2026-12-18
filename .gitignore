@@ -1,5 +1,7 @@
 /target/
 *.obj
+.DS_Store
+*.log
 
 # Tauri regenerates these on every build from tauri.conf.json
 /crates/evmedia-gui/gen/

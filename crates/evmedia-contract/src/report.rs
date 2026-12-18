@@ -48,7 +48,12 @@ pub struct Reporter {
 
 impl Reporter {
     pub fn new(mode: ReporterMode, stop: Option<PathBuf>) -> Self {
-        Self { mode, stop, sink: None, finished: Arc::new(AtomicBool::new(false)) }
+        Self {
+            mode,
+            stop,
+            sink: None,
+            finished: Arc::new(AtomicBool::new(false)),
+        }
     }
 
     /// A reporter that is silent on both channels and also records every event it was given.

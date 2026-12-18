@@ -160,9 +160,9 @@ impl Queue {
     pub fn clear_finished(&self) {
         {
             let mut state = self.lock();
-            state.items.retain(|entry| {
-                !matches!(entry.status, JobStatus::Complete | JobStatus::Skipped)
-            });
+            state
+                .items
+                .retain(|entry| !matches!(entry.status, JobStatus::Complete | JobStatus::Skipped));
             // A halt is about the batch that just ended, so clearing the rows clears it too.
             state.halt = None;
         }
@@ -196,7 +196,10 @@ impl Queue {
     }
 
     pub fn has_pending(&self) -> bool {
-        self.lock().items.iter().any(|entry| entry.status == JobStatus::Queued)
+        self.lock()
+            .items
+            .iter()
+            .any(|entry| entry.status == JobStatus::Queued)
     }
 
     /// Ask the batch to stop. Cooperative on purpose: the CLI notices at its next batch boundary,
@@ -222,7 +225,8 @@ impl Queue {
             if switch.terminate() {
                 killed += 1;
                 self.patch(&switch.id, |entry| {
-                    entry.message = "已强制结束（当前分段可能不完整，重跑会重新下载它）".to_string();
+                    entry.message =
+                        "已强制结束（当前分段可能不完整，重跑会重新下载它）".to_string();
                 });
             }
         }
@@ -338,10 +342,19 @@ mod tests {
             "request failed: invalid token",
             "登录已过期，请重新登录",
         ] {
-            assert!(looks_like_auth_failure(text), "{text} should read as an auth failure");
+            assert!(
+                looks_like_auth_failure(text),
+                "{text} should read as an auth failure"
+            );
         }
-        for text in ["segment 17 checksum mismatch", "ffmpeg remux failed with exit status 1"] {
-            assert!(!looks_like_auth_failure(text), "{text} must not halt the batch");
+        for text in [
+            "segment 17 checksum mismatch",
+            "ffmpeg remux failed with exit status 1",
+        ] {
+            assert!(
+                !looks_like_auth_failure(text),
+                "{text} must not halt the batch"
+            );
         }
     }
 }

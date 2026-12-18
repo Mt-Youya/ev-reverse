@@ -68,7 +68,9 @@ pub struct Fixture(Mutex<State>);
 
 impl Fixture {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Drop a key, as a player that never decrypted that segment would. The context stays: it is
@@ -84,11 +86,21 @@ impl Fixture {
     }
 
     pub fn file_of(&self, index: u32) -> String {
-        self.lock().keys.get(&index).expect("the fixture has that key").0.clone()
+        self.lock()
+            .keys
+            .get(&index)
+            .expect("the fixture has that key")
+            .0
+            .clone()
     }
 
     pub fn key_of(&self, index: u32) -> String {
-        self.lock().keys.get(&index).expect("the fixture has that key").1.clone()
+        self.lock()
+            .keys
+            .get(&index)
+            .expect("the fixture has that key")
+            .1
+            .clone()
     }
 
     pub fn restore_key(&self, index: u32, file: String, key: String) {
