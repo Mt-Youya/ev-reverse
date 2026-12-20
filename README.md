@@ -27,20 +27,66 @@ See [`docs/CLI-CONTRACT.md`](docs/CLI-CONTRACT.md) for the boundary and
 
 ## Build
 
-```bash
+```powershell
+# 1. Main CLI (`default-members = ["crates/evmedia"]`, produces target/release/evmedia.exe)
 cargo build --release
+
+# 2. Tauri desktop app (produces target/release/evmedia-gui.exe; plain static frontend, no Node needed)
+cargo build --release -p evmedia-gui
+
+# 3. Publishing CLI and live progress HTTP server (produces target/release/evmedia-publish.exe)
+cargo build --release -p evmedia-publish
 ```
 
-That produces `target/release/evmedia.exe` and nothing else — the GUI pulls in a windowing stack
-and is deliberately kept out of the default build, so a problem there can never block the CLI.
+`cargo build --release --workspace` builds all three binaries together. Put `evmedia-gui.exe` and
+`evmedia.exe` in the same folder (they already land in `target/release`) and the GUI finds the CLI
+automatically.
+
+### Windows 11 启动与打包
+
+**前置环境**：Rust（MSVC 工具链）、`ffmpeg.exe` / `ffprobe.exe`（位于 `PATH` 中）、Windows 11
+自带 WebView2 Runtime。仅在修改 `web/` 进度看板源码时需要 Node / pnpm。
+
+**本地直接启动**：
+
+```powershell
+# 桌面端：先选导出目录，放入或选择 session.json 后点「校验会话」→「刷新目录」→ 开始导出
+.\target\release\evmedia-gui.exe
+
+# 实时上传进度看板（托管 web\dist 并提供 /api/progress、/api/pause、/api/resume）
+# 若改动过 web/ 前端，先在 web\ 下执行 pnpm install && pnpm run build
+.\target\release\evmedia-publish.exe serve --port 8787
+# 浏览器打开 http://127.0.0.1:8787/
+```
+
+**生成 Windows 11 免安装便携 ZIP 包**（双击 `Launch.cmd` 运行）：
+
+```powershell
+# 1. 构建全部 Rust 发布二进制
+cargo build --release -p evmedia -p evmedia-gui -p evmedia-publish
+
+# 2. 构建受保护 H.264 兼容解码器 evmedia-ffmpeg.exe（需 MSVC C++ Build Tools + Git for Windows）
+powershell -ExecutionPolicy Bypass -File tools\evc-decoder\build.ps1
+
+# 3. 确认 ffmpeg.exe / ffprobe.exe 在 PATH 中并执行一键打包
+Get-Command ffmpeg.exe, ffprobe.exe
+powershell -ExecutionPolicy Bypass -File tools\package-desktop.ps1
+```
+
+打包产物位于 `target\packages\evmedia-windows-x64-<时间戳>.zip`，内含 `Launch.cmd`、
+`evmedia-gui.exe`、`evmedia.exe`、`evmedia-publish.exe`、`evmedia-ffmpeg.exe`、`ffmpeg.exe`、
+`ffprobe.exe` 及许可证文件。解压至独立目录后保持所有文件同目录，双击 `Launch.cmd` 启动。
+
+**在 macOS 上交叉构建 Windows `.exe`**（需安装 `cargo-xwin`、Homebrew `llvm` 与 `lld`）：
 
 ```bash
-cargo build --release -p evmedia-gui
+PATH="/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:$PATH" \
+  cargo xwin build --release --target x86_64-pc-windows-msvc \
+  -p evmedia -p evmedia-gui -p evmedia-publish --locked
 ```
 
-Produces `target/release/evmedia-gui.exe`. Put both in the same folder (or run from
-`target/release`) and the GUI finds the CLI by itself. No Node, no bundler: the window's frontend
-is plain static HTML/CSS/JS and `cargo` alone builds it.
+产物位于 `target/x86_64-pc-windows-msvc/release/`；拷贝到 Windows 11 后可通过
+`tools\package-desktop.ps1 -BuildOutput <exe 目录>` 参与打包。
 
 ## Use
 
@@ -95,7 +141,15 @@ Every `.rs` file stays within the 420-line comfortable ceiling (500-line hard ca
 ## Tests
 
 ```bash
-cargo test --workspace
+# Full workspace gate: cargo fmt --check + clippy (-D warnings) + cargo test --workspace --locked
+cargo xtask check
+
+# Architecture isolation and 420/500-line source budget gate only
+cargo xtask budget
+
+# Cross-platform Windows MSVC clippy gate from macOS/Linux (requires cargo-xwin + llvm + lld)
+PATH="/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:$PATH" \
+  cargo xwin clippy --workspace --all-targets --target x86_64-pc-windows-msvc --locked -- -D warnings
 ```
 
 The suite includes the harvest loop driven by a fixture — no player, no Windows, no network —
