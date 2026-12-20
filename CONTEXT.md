@@ -112,8 +112,8 @@ longer needs a playback pass — see `docs/KEY-DERIVATION.md`. The window's expo
 list → concurrent download → derive → decrypt → merge → remux.
 
 **What still needs the player** is only the *credential*: a short-lived bearer token plus the
-catalog's dynamic keys. `evmedia-gui` reads it out of the running player with the existing Frida
-probe (`tools/parser-tools/probe_catalog_constants.py`) on one button press, so "find the session
-file" is not a step for the user. `grab` and `recover` still exist for the case where only the
-player's own downloads are available, and for reading keys out of its memory.
+catalog's dynamic keys (`session.json`). Historical Python/Frida probes have been removed from the
+repository; `evmedia-gui` validates a user-provided `session.json` (either beside the export root
+or selected in Settings). `grab` and `recover` still exist for the case where only the player's
+own downloads are available, and for reading keys out of its memory.
 

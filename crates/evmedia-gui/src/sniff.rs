@@ -33,7 +33,7 @@ pub fn find_player() -> Result<u32, String> {
             if pid == 0 || !process_name(pid).eq_ignore_ascii_case("EVPlayer2.exe") {
                 return 1;
             }
-            let mut rect: windows_sys::Win32::Foundation::RECT = unsafe { std::mem::zeroed() };
+            let mut rect: windows_sys::Win32::Foundation::RECT = std::mem::zeroed();
             let ok = windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(window, &mut rect);
             let area = if ok != 0 {
                 i64::from(rect.right - rect.left) * i64::from(rect.bottom - rect.top)
@@ -97,15 +97,19 @@ pub struct Sniffed {
 
 /// Validate a `session.json` file located under `root` without requiring Python or Frida.
 pub fn sniff(root: &Path) -> Result<Sniffed, String> {
+    sniff_path(&root.join("session.json"))
+}
+
+/// Validate a specific session JSON file directly without requiring Python or Frida.
+pub fn sniff_path(path: &Path) -> Result<Sniffed, String> {
     let started = Instant::now();
-    let path = root.join("session.json");
     if !path.is_file() {
         return Err(format!(
-            "未找到会话文件 {}。已移除 Python/Frida 自动注入探针，请将有效的 session.json 放到导出目录或在「设置」中指定会话文件路径。",
+            "未找到会话文件 {}。请将有效的 session.json 放到导出目录，或在「设置」中点击「选择…」指定会话文件路径。",
             path.display()
         ));
     }
-    let summary = crate::session::inspect(&path)?;
+    let summary = crate::session::inspect(path)?;
     let pid = find_player().unwrap_or(0);
     Ok(Sniffed {
         path: path.display().to_string(),
@@ -173,6 +177,8 @@ mod tests {
         let result = sniff(&dir).unwrap();
         assert_eq!(result.python, "none");
         assert!(result.fields.contains(&"token".to_string()));
+        let direct = sniff_path(&dir.join("session.json")).unwrap();
+        assert_eq!(direct.path, result.path);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

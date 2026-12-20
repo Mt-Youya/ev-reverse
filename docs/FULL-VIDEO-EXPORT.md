@@ -1,36 +1,23 @@
-# 播放后自动导出完整视频
+# 完整视频导出（Rust 原生 CLI）
 
-运行导出监听，再在 EVPlayer2 中打开任意一节已授权课程。工具读取当前视频的完整 VOD
-播放清单，一次申请全部分段的签名 URL 和密钥，独立下载、解密并按原始顺序合成。
-不需要把视频播放到结尾，也不依赖播放器已经下载完整课程。
-若视频已经开始播放，工具也会尝试读取仍在播放器内存中的当前完整清单和会话凭据；
-存在多份不明确的清单或令牌时，等待实际播放请求来确认归属。
+历史 Python 封装 `tools/export_video.py` 已迁入并完全由纯 Rust CLI `evmedia` 替代：
+- 常规离线按课程目录批量导出：使用 `evmedia export-evs`（或桌面端 `evmedia-gui`），见 [CATALOG-DOWNLOAD](CATALOG-DOWNLOAD.md)；
+- 持有完整原始 VOD M3U8 清单与会话 JSON 时直接导出：使用 `evmedia export-video`。
 
 ```powershell
-python -u tools/export_video.py --cache D:\EVPlayer2_download
+# 构建 CLI
+cargo build --release -p evmedia
+
+# 基于完整原始 M3U8 + 会话导出 MP4/MKV
+.\target\release\evmedia.exe export-video `
+    --playlist <original.m3u8> `
+    --session <session.json> `
+    --output D:\Videos\课程.mp4 `
+    --work <work_dir> `
+    --cache D:\EVPlayer2_download
 ```
 
-也可双击 `tools/自动导出整课.cmd`。默认输出在仓库的 `ev-videos/`；监听继续运行，
-切换课程后识别并导出下一节，已完成的视频不会在同一次监听中重复导出。
-工作清单、会话凭据和可续用的下载缓存位于 Git 忽略的
-`tools/parser-tools/captured/full-video/`。
-
-导出 MKV：
-
-```powershell
-python -u tools/export_video.py --container mkv --cache D:\EVPlayer2_download
-```
-
-只导出下一节并指定名称：
-
-```powershell
-python -u tools/export_video.py --output D:\Videos\课程.mp4
-```
-
-前置依赖是 64 位 Windows、Python、Frida、当前源码构建的 `target/release/evmedia.exe`，
-以及 PATH 中的 FFmpeg/ffprobe。Python 会自动使用本项目已安装的
-`tools/parser-tools/captured/runtime/`，其他机器可安装 `python -m pip install frida`。
-构建 CLI：`cargo build --release -p evmedia`。
+前置依赖是当前源码构建的 `target/release/evmedia` 以及 PATH 中的 FFmpeg/ffprobe，无需 Python 或 Frida。
 
 ### 受保护 H.264 的兼容解码器
 

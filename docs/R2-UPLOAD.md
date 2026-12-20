@@ -16,10 +16,10 @@
 | 桶 | `cyrus-media-private` |
 | 账号 | `b48fdde62898699d8398a64c19217cd4` |
 | 凭据 | Windows 凭据管理器（`cf-evmedia-r2_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY`，经 `build/CredRead.exe` 读取）。**没有任何密钥落盘或打印** |
-| 上传 | `tools/upload_to_r2.py`（单合集）/ `tools/r2_upload_all.py`（一次传全部已导出的合集） |
+| 上传 | `evmedia-publish r2-upload`（单合集）/ `evmedia-publish r2-upload-all`（一次传全部已导出的合集） |
 
 ```powershell
-& 'D:\DevelopmentTools\Anaconda\python.exe' tools\upload_to_r2.py `
+cargo run --release -p evmedia-publish -- r2-upload `
     --local "verify_fresh\out\<合集>" --prefix "videos/<分类>/<主题>/duyi-edu/" --include-images [--apply]
 ```
 
@@ -47,16 +47,14 @@ videos/<分类>/<主题>[/<子主题>]/duyi-edu/
 
 ### 换前缀：服务端搬，不要重传
 
-前缀定错了不要重新上传。`tools/move_r2_prefix.py` 用 `CopyObject` 在 R2 内部搬：字节不过这台
-机器，也不产生下行流量。顺序是**复制 → 校验 → 删除**，不是先删；中断了源还在，重跑会跳过已完成
-的键（进度文件），因为一趟课程要走几分钟，而机器同时在导出。
+前缀定错了不要重新上传。`evmedia-publish r2-move` 用 `CopyObject` 在 R2 内部搬：字节不过这台
+机器，也不产生下行流量。顺序是**复制 → HEAD 校验 → 删除**，不是先删；中断了源还在。
 
-三条护栏：目标键已存在时不覆盖（大小和 ETag 都对得上才认作"上次已复制、只差删源"，对不上报冲突
-留给人处理）；删除只发生在 `head_object` 校验之后；不带 `--apply` 只打印计划。
+三条护栏：删除只发生在 `head_object` 校验大小一致之后；不带 `--apply` 只打印计划。
 
 ```powershell
-& 'D:\DevelopmentTools\Anaconda\python.exe' tools\move_r2_prefix.py `
-    --src videos/<旧前缀>/ --dst videos/<新前缀>/ --apply
+cargo run --release -p evmedia-publish -- r2-move `
+    --src-prefix videos/<旧前缀>/ --dst-prefix videos/<新前缀>/ --apply
 ```
 
 ## 3. ⚠️ 给一门课定前缀：靠文件名交集，不要靠名字猜
@@ -76,9 +74,9 @@ videos/<分类>/<主题>[/<子主题>]/duyi-edu/
 命令见 `r2_upload_all.py` 的 `PLAN` 注释；判定不是「有没有重叠」就够 —— 新合集本来就没重叠，
 所以还要拿 **catalog** 核对：`verify_fresh/catalog.json` 里没有的文件名，说明那目录不是这门课的。
 
-配对结果记录在两处（保持同步）：`tools/clean_work.py` 的 `R2_BY_COLLECTION` 和
-`BILI_BY_COLLECTION`（`tools/verify_and_delete.py` 与 `tools/r2_upload_all.py` 都从这里取，
-不再各写一份 —— 各写一份的结果就是漏掉新合集，永远清理不掉）。
+配对结果统一记录在单一真源：`crates/evmedia-publish-core/src/collections/tables.rs` 的
+`R2_BY_COLLECTION` 与 `BILI_BY_COLLECTION`（`evmedia-publish` 全部命令共享该表，由属性测试
+强制 100% 一一对应，彻底消除多处复制漂移）。
 
 **表里有前缀 ≠ 桶里有东西。** `微前端` 和 `微前端架构实战` 的前缀是「按约定预留」的，
 桶里一个对象都没有（`videos/frontend/micro-frontend/` 整个目录都不存在）。所以：
@@ -146,54 +144,38 @@ R2 的出网直连是快的，代理只会更慢。**但别把 `HTTPS_PROXY` 设
 所以「R2 慢」先看 B站 是否在跑，别急着调并发。
 
 那波 SSL 失败的主因是 **64 条并发连接**（见上一节），不是两者共存本身。
-`tools/watch_and_upload.py` 现在**分别互斥**：R2 只在没有 R2 pass 时跑，B站 不受 R2 影响
-—— R2 一轮要跑几小时，整轮跳过会让新导出的合集一直排队。
+`evmedia-publish watch` 统一编排每轮上传与清理闭环。
 
 ---
 
-## 5.0 ⚠️ R2 绝对不能走本机代理（2026-10-29 实测）
+## 5.0 ⚠️ 路由控制：`R2_PROXY` 显式或自动探测
 
-这台机器上有一个系统级 VPN 客户端，把 Windows 的代理设成了 `127.0.0.1:7897`。
-**`HTTP_PROXY` / `HTTPS_PROXY` 环境变量清空是没用的**：botocore 在没有显式配置时调用
-`urllib.request.getproxies()`，它读的是**注册表**里的系统代理。实测：
+`crates/evmedia-publish-core/src/r2/mod.rs` 内置路由解析（`resolve_r2_route`）：
+- `R2_PROXY=direct`：强制直连（`reqwest::ClientBuilder::no_proxy()`，避免系统代理静默劫持）；
+- `R2_PROXY=http://127.0.0.1:7897`：显式走指定代理；
+- 未设置 `R2_PROXY`：自动快速探测 `127.0.0.1:7897`（300ms TCP），可达则走本地代理，否则直连。
 
-| 路由 | 速率 | 连接去向 |
-| --- | --- | --- |
-| 走系统代理 | **1.2 MB/s** | 16 条全部到 `127.0.0.1:7897` |
-| `NO_PROXY=*` 直连 | **4.0 MB/s** | 16 条全部到 `172.64.190.1:443`（Cloudflare） |
-
-失败是**静默**的 —— 不报错，只是慢好几倍，读起来像「今天 R2 很慢」。
-所以 `tools/upload_to_r2.py` 在导入时就强制 `os.environ["NO_PROXY"] = "*"`，不指望调用方记得。
-
-排查方法：看连接的**目的地址**，不要看速率。
-
-```powershell
-$pids = (Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
-         Where-Object { $_.CommandLine -match 'upload_to_r2' }).ProcessId
-Get-NetTCPConnection -State Established |
-  Where-Object { $_.OwningProcess -in $pids } | Group-Object RemoteAddress
-```
-
-出现 `127.0.0.1` 就是走了代理。出现 Cloudflare 的地址才是对的。
+历史实测提示：不同时期代理与直连速度可能翻转（2026-10-29 直连 4.0 MB/s 胜代理 1.2 MB/s；
+2026-12-02 代理 ~1.0 MB/s 胜直连 ~0.4 MB/s），排查慢速时通过 `R2_PROXY=direct` 对照即可，
+启动日志会直接打印 `route=direct` 或 `route=proxy ...`。
 
 ## 5.0.1 中断是安全的
 
-`r2_upload_all.py` 按**对象内容哈希**比对（`SKIP N already present and identical`），
+`evmedia-publish r2-upload-all` 按**对象内容哈希**比对（单段 MD5 / 8 MiB 多段 `-N` ETag），
 所以随时可以停、随时可以接着传：已传的对象跳过，没传的继续，不会重复也不会漏。
-中断一个正在传的多分片对象会在桶里留下未完成的分片（`ListMultipartUploads` 可见，
-占存储但不影响后续上传），下次同一对象会重新传完。
+通过进度看板 `POST /api/pause` 中断时，服务会同时尽力中止在途多段上传。
 
 停掉之后想确认「还剩什么」，跑一次 dry run 就够：
 
 ```powershell
-python tools/r2_upload_all.py --only "AI 大全栈"
+cargo run --release -p evmedia-publish -- r2-upload-all --only "AI 大全栈"
 ```
 
 ---
 
 ## 5.1 空间：删本地的前提是「两个平台都验过字节」
 
-`tools/verify_and_delete.py` 的判据是**双证据**：R2 侧按上传器自己的规则比 MD5（单段 PUT 比
+`evmedia-publish verify-delete` 的判据是**双证据**：R2 侧按上传器自己的规则比 MD5（单段 PUT 比
 ETag，多段比 `-N` 的分片摘要），B站 侧要求分P 标题相同**且时长差 ≤ 3 秒**
 （时长是 B站 报的，光靠标题同名的另一个视频骗不过）。
 

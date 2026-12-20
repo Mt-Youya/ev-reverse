@@ -298,7 +298,7 @@ export default function App() {
 
       <footer>
         <span>上次采样 {data?.updated_at ?? "–"}</span>
-        <span>ev-reverse · Vite + React · API 来自 tools/progress_server.py</span>
+        <span>ev-reverse · Vite + React · API 来自 evmedia-publish serve</span>
       </footer>
       <div className={"toast" + (toast ? " show" : "") + (toast?.bad ? " bad" : "")}>{toast?.text ?? ""}</div>
     </div>

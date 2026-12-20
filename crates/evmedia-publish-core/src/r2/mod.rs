@@ -1,23 +1,88 @@
-//! Pure-Rust S3/R2 SigV4 client, HMAC-SHA256 signer, and single/multipart ETag verification.
+//! Pure-Rust S3/R2 SigV4 client, automatic proxy routing, multipart upload, and ETag verification.
 
 mod etag;
+mod multipart;
 mod sigv4;
 
 use anyhow::{anyhow, bail, Context, Result};
 use reqwest::{header::HeaderName, Method};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Semaphore;
 use url::Url;
 
-pub use etag::{md5_hex, multipart_etag, parse_list_xml, verify_etag, verify_file_etag};
+pub use etag::{
+    md5_hex, multipart_etag, parse_complete_multipart_xml, parse_create_multipart_xml,
+    parse_list_multipart_uploads_xml, parse_list_parts_xml, parse_list_xml, parse_rfc3339_utc_secs,
+    verify_etag, verify_file_etag, MultipartUpload, UploadedPart,
+};
 pub use sigv4::{amz_date_now, hmac_sha256, sha256_hex, sigv4_headers};
 
 use sigv4::aws_percent_encode;
 
 pub const DEFAULT_BUCKET: &str = "cyrus-media-private";
 pub const DEFAULT_PART_SIZE: usize = 8 * 1024 * 1024;
-const MAX_PUT_ATTEMPTS: usize = 3;
+pub const DEFAULT_PART_CONCURRENCY: usize = 8;
+pub const DEFAULT_LOCAL_PROXY: &str = "http://127.0.0.1:7897";
+pub(super) const MAX_PUT_ATTEMPTS: usize = 3;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum R2Route {
+    Direct,
+    Proxy(String),
+}
+
+impl R2Route {
+    pub fn label(&self) -> String {
+        match self {
+            Self::Direct => "direct".to_string(),
+            Self::Proxy(url) => format!("proxy {url}"),
+        }
+    }
+}
+
+/// Resolve the R2 network route following `R2_PROXY` (`direct` | URL | auto-probe 127.0.0.1:7897).
+pub fn resolve_r2_route(
+    env_proxy: Option<&str>,
+    probe_local_proxy: impl FnOnce() -> bool,
+) -> R2Route {
+    let trimmed = env_proxy.map(str::trim).unwrap_or("");
+    if trimmed.eq_ignore_ascii_case("direct") {
+        return R2Route::Direct;
+    }
+    if !trimmed.is_empty() {
+        return R2Route::Proxy(trimmed.to_string());
+    }
+    if probe_local_proxy() {
+        R2Route::Proxy(DEFAULT_LOCAL_PROXY.to_string())
+    } else {
+        R2Route::Direct
+    }
+}
+
+fn local_proxy_listening() -> bool {
+    let addr: SocketAddr = "127.0.0.1:7897".parse().expect("valid loopback addr");
+    TcpStream::connect_timeout(&addr, Duration::from_millis(300)).is_ok()
+}
+
+fn cred_from_manager(name: &str) -> Option<String> {
+    let reader = Path::new("build").join("CredRead.exe");
+    if !reader.is_file() {
+        return None;
+    }
+    let out = Command::new(reader)
+        .arg(format!("cf-evmedia-r2_{name}"))
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
 
 #[derive(Debug, Clone)]
 pub struct R2Config {
@@ -27,6 +92,7 @@ pub struct R2Config {
     pub bucket: String,
     pub region: String,
     pub max_concurrency: usize,
+    pub route: R2Route,
 }
 
 impl R2Config {
@@ -40,11 +106,22 @@ impl R2Config {
                     .trim()
             ),
         };
+        let access_key_id = std::env::var("R2_ACCESS_KEY_ID")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| cred_from_manager("ACCESS_KEY_ID"))
+            .context("missing R2_ACCESS_KEY_ID")?;
+        let secret_access_key = std::env::var("R2_SECRET_ACCESS_KEY")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| cred_from_manager("SECRET_ACCESS_KEY"))
+            .context("missing R2_SECRET_ACCESS_KEY")?;
+        let env_proxy = std::env::var("R2_PROXY").ok();
+        let route = resolve_r2_route(env_proxy.as_deref(), local_proxy_listening);
         Ok(Self {
             endpoint,
-            access_key_id: std::env::var("R2_ACCESS_KEY_ID").context("missing R2_ACCESS_KEY_ID")?,
-            secret_access_key: std::env::var("R2_SECRET_ACCESS_KEY")
-                .context("missing R2_SECRET_ACCESS_KEY")?,
+            access_key_id,
+            secret_access_key,
             bucket: std::env::var("R2_BUCKET")
                 .ok()
                 .filter(|s| !s.trim().is_empty())
@@ -54,6 +131,7 @@ impl R2Config {
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| "auto".to_string()),
             max_concurrency: 2,
+            route,
         })
     }
 }
@@ -63,20 +141,28 @@ pub struct R2Object {
     pub key: String,
     pub size: u64,
     pub etag: String,
+    pub last_modified: Option<String>,
 }
 
 #[derive(Clone)]
 pub struct R2Client {
     config: R2Config,
     http: reqwest::Client,
-    permits: Arc<Semaphore>,
+    pub(super) permits: Arc<Semaphore>,
 }
 
 impl R2Client {
     pub fn new(config: R2Config) -> Result<Self> {
-        let http = reqwest::Client::builder()
+        let mut builder = reqwest::Client::builder()
             .timeout(Duration::from_secs(600))
-            .build()?;
+            .no_proxy();
+        if let R2Route::Proxy(ref proxy_url) = config.route {
+            builder = builder.proxy(
+                reqwest::Proxy::all(proxy_url)
+                    .with_context(|| format!("invalid R2 proxy URL: {proxy_url}"))?,
+            );
+        }
+        let http = builder.build()?;
         let permits = Arc::new(Semaphore::new(config.max_concurrency.max(1)));
         Ok(Self {
             config,
@@ -85,7 +171,11 @@ impl R2Client {
         })
     }
 
-    fn object_url(&self, key: Option<&str>) -> Result<Url> {
+    pub fn route_label(&self) -> String {
+        self.config.route.label()
+    }
+
+    pub(super) fn object_url(&self, key: Option<&str>) -> Result<Url> {
         let base = format!(
             "{}/{}",
             self.config.endpoint.trim_end_matches('/'),
@@ -101,7 +191,7 @@ impl R2Client {
         Url::parse(&full).with_context(|| format!("invalid R2 URL: {full}"))
     }
 
-    async fn send_signed(
+    pub(super) async fn send_signed(
         &self,
         method: Method,
         url: Url,
@@ -180,10 +270,16 @@ impl R2Client {
             .unwrap_or("")
             .trim_matches('"')
             .to_string();
+        let last_modified = resp
+            .headers()
+            .get("last-modified")
+            .and_then(|v| v.to_str().ok())
+            .map(ToString::to_string);
         Ok(Some(R2Object {
             key: key.to_string(),
             size,
             etag,
+            last_modified,
         }))
     }
 

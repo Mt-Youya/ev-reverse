@@ -183,27 +183,26 @@ pub fn check_environment(settings: config::GuiConfig) -> Environment {
     environment
 }
 
-/// Read the session out of the running player and write it beside the export root.
+/// Validate the configured session file (or `<export_root>/session.json`).
 #[tauri::command]
 pub async fn sniff_session(settings: config::GuiConfig) -> Result<sniff::Sniffed, String> {
     let settings = settings.normalized();
-    if settings.root.trim().is_empty() {
-        return Err("先选择导出目录，会话文件会写在它下面".to_string());
+    if settings.session.trim().is_empty() && settings.root.trim().is_empty() {
+        return Err("请先选择导出目录，或在「设置」中指定 session.json 路径".to_string());
     }
-    let root = PathBuf::from(settings.root.trim());
-    crate::log::info(&format!("sniffing the session into {}", root.display()));
-    let outcome = tauri::async_runtime::spawn_blocking(move || sniff::sniff(&root))
+    let session_path = settings.session_path();
+    crate::log::info(&format!("validating session at {}", session_path.display()));
+    let outcome = tauri::async_runtime::spawn_blocking(move || sniff::sniff_path(&session_path))
         .await
-        .map_err(|error| format!("读取会话的任务失败：{error}"))?;
+        .map_err(|error| format!("校验会话的任务失败：{error}"))?;
     match &outcome {
         Ok(sniffed) => crate::log::info(&format!(
-            "session written to {} from pid {} ({} fields, {:.1}s)",
+            "session loaded from {} ({} fields, {:.1}s)",
             sniffed.path,
-            sniffed.pid,
             sniffed.fields.len(),
             sniffed.seconds
         )),
-        Err(error) => crate::log::warn(&format!("sniff failed: {error}")),
+        Err(error) => crate::log::warn(&format!("session check failed: {error}")),
     }
     outcome
 }

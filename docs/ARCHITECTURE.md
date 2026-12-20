@@ -23,11 +23,11 @@ Layer 5 (Tooling):                                 xtask
 | L1 | `evmedia-contract` | Shared CLI/GUI surface: `args/{mod,catalog,export}`, events, exit codes, reporter, spec. No I/O or business logic. | `clap`, `serde`, `serde_json` |
 | L1 | `evmedia-codec` | Pure sans-I/O kernel: `crypto`, `evs`, `keyscan`, `paths`, `vod`. No network, no async runtime, no platform code. | crypto/hash crates, `serde`, `anyhow` |
 | L2 | `evmedia-core` | Portable product runtime: `catalog/{mod,api,remote}`, `evc/{mod,slots}`, `harvest`, `media`, `download`, `decode`, `full_export`. **Makes no Windows API call.** | `evmedia-contract`, `evmedia-codec`, http/tokio crates |
-| L2 | `evmedia-publish-core` | Portable R2/Bilibili publishing, normalization, collection mapping, and verification engine. | http/tokio/hash crates |
+| L2 | `evmedia-publish-core` | Portable R2/Bilibili publishing (`r2/{mod,etag,multipart,sigv4}`, `bili/{mod,upload,audit}`), normalization, collection mapping (`collections/{mod,tables,tags}`), gap planning (`gaps/{mod,export_plan}`), and verification engine. | http/tokio/hash crates |
 | L3 | `evmedia-win` | Windows live source: reading player memory, deriving keys, driving playhead. Fully `#![cfg(windows)]`-gated. | `evmedia-contract`, `evmedia-core`, `windows-sys` (Windows only) |
 | L4 | `evmedia` | Main CLI facade (`commands/{mod,batch,fetch,recover}`). `default-members = ["crates/evmedia"]`. | `evmedia-contract`, `evmedia-core`, `evmedia-win` (Windows) |
-| L4 | `evmedia-gui` | Tauri desktop shell: course tree, batch queue, session sniff. Deliberately **not** linked against core/codec/win. | `evmedia-contract`, `tauri`, `rfd` |
-| L4 | `evmedia-publish` | Publishing CLI and local progress HTTP server facade (`server.rs` + `main.rs`). | `evmedia-publish-core`, `clap`, `tokio` |
+| L4 | `evmedia-gui` | Tauri desktop shell: course tree, batch queue, session validation. Deliberately **not** linked against core/codec/win. | `evmedia-contract`, `tauri`, `rfd` |
+| L4 | `evmedia-publish` | Publishing CLI and local progress HTTP server facade (`commands/{mod,bili,ops,r2,watch}` + `server/{mod,control,sampler,schema}` + `main.rs`). | `evmedia-publish-core`, `clap`, `tokio` |
 | L5 | `xtask` | Zero-dependency workspace quality gate CLI (`cargo xtask check`). | std only |
 
 Each of these boundaries is enforced by `crates/evmedia/tests/source_budget.rs`, which asserts layer isolation, the 500-line/420-line file budgets, zero dependencies in `xtask`, and no `#[path = ...]` or `foo.rs + foo/` split module pairs.
@@ -39,7 +39,7 @@ Inside `evmedia-gui`, one module owns one question, and the names say which:
 | `catalog` | What did `evmedia catalog` write? (parse only) |
 | `refresh` | Running that process and reading back the tree |
 | `session` | Is this credential file usable? |
-| `sniff` | Getting one out of the running player, in one click |
+| `sniff` | Validating the configured `session.json` and checking `ffmpeg`/`ffprobe` |
 | `plan` | Which argv, which output path, which `--work` for one lesson |
 | `job` | Spawning one CLI run and keeping what it says |
 | `protocol` | Where the CLI's event vocabulary becomes the queue's |
@@ -94,9 +94,9 @@ Three details are load-bearing:
   which is why `Running::drain` exists.
 - **The exit code decides nothing.** `complete`, `partial` and `cancelled` can all exit 0, and
   `partial` leaves a file that looks finished. Only the status the CLI reported is a promise.
-- **The session is fetched, not asked for.** `sniff` runs the existing Frida probe against the
-  player's window and writes the credential beside the export root. The offsets stay in the probe,
-  which is the part already checked against a known build.
+- **The session is validated before any batch starts.** Python/Frida probes have been removed from
+  the repository; `sniff` checks the configured `session.json` (or `<export root>/session.json`)
+  directly and reports missing or malformed credential fields up front.
 
 ## Platform gating
 

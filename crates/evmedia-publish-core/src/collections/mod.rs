@@ -1,10 +1,12 @@
 //! Collection lookup and resolution over the static mapping tables.
 
 mod tables;
+mod tags;
 
 use crate::norm::path_key;
 
 pub use tables::{BILI_BY_COLLECTION, PART_ALIASES, R2_BY_COLLECTION, SUPERSEDED};
+pub use tags::{bili_tags, BILI_TAGS, BILI_TID, PROGRESS_COLLECTIONS, WATERMARK_OFF};
 
 /// Resolve a catalog path to its canonical collection key by collapsing adjacent duplicate titles
 /// and searching every contiguous segment run longest-first (fixes bug `cf604f3`).

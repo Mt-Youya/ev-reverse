@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// The progress API lives in the Python server (tools/progress_server.py);
+// The progress API lives in the Rust server (`evmedia-publish serve`);
 // in dev we proxy /api there so the page is same-origin and needs no CORS.
 export default defineConfig({
   plugins: [react()],

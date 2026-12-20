@@ -218,7 +218,7 @@ impl Player {
         };
         let snapshot =
             unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, self.pid) };
-        if snapshot == -1isize as isize {
+        if snapshot == INVALID_HANDLE_VALUE {
             return None;
         }
         let mut entry: MODULEENTRY32W = unsafe { std::mem::zeroed() };

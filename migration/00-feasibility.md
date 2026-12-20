@@ -1,3 +1,5 @@
+> **状态：已完成迁移（2026-12-20）**。`tools/` 下全部 107 个历史 Python 脚本已清理或等价迁入五层九包 Rust Workspace（`evmedia-codec`、`evmedia-publish-core`、`evmedia-publish`、`xtask`），`evmedia-gui` 改为本地 `session.json` 校验与文件选择，`evmedia-publish serve` 已完整对齐 `web/` React 看板的 `/api/progress`、`/api/pause`、`/api/resume` 契约，并通过 `cargo xtask check` 与 `cargo xtask budget`。以下保留 Step 0 原始盘点记录作为迁移档案。
+
 # Step 0: `tools/` Python → Rust Workspace 迁移可行性评估报告
 
 > 遵循 `code-migration` 六步法（Step 0 Feasibility Gate）。本报告仅做事实盘点、风险评估与可行性裁决；**在人类签字确认前不进入 Step 1**。

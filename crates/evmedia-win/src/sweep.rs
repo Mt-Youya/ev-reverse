@@ -131,7 +131,7 @@ pub fn collect(
         let round_started = Instant::now();
         let sent = playhead::press(player, playhead::STEP_FORWARD, options.batch, options.gap);
         if sent == 0 {
-            reporter.info("  no visible player window; cannot sweep".to_string());
+            reporter.info("  no visible player window; cannot sweep");
             break;
         }
 

@@ -24,19 +24,19 @@
 
 | 约定 | 值 |
 | --- | --- |
-| 会话 | `verify_fresh/session.json`（导不动时先看这里：`-123: "长时间未登录，请退出重新登录"` 就是它过期了，用 `python tools/refresh_session.py` 重新生成，见 [CATALOG-DOWNLOAD](CATALOG-DOWNLOAD.md#会话文件)） |
+| 会话 | `verify_fresh/session.json`（导不动时先看这里：`-123: "长时间未登录，请退出重新登录"` 就是它过期了，需在播放器重新登录后更新 `session.json`，见 [CATALOG-DOWNLOAD](CATALOG-DOWNLOAD.md#会话文件)） |
 | 账号 | `119354`（`index.json` 的 `account_id`） |
 | `--course` | 平台课程 id（`index.json` 的 key） |
 | `--file` | 平台文件 id（`episodes[].file_id`） |
 | `--output` | `out/<分类>/<课程>[/<章节>]/<标题>.mp4` |
 | `--work` | **`work/<course>-<file>`**，名字就是两个 id，一个目录对应一集 |
 
-`tools/export_missing.py` 负责算这些路径并批量跑：
+`evmedia-publish export-missing` 负责算这些路径并批量跑：
 
 ```powershell
-python tools/export_missing.py                 # dry run：列出「平台缺、本地也没有」的集
-python tools/export_missing.py --apply         # 真下载
-python tools/export_missing.py --from-cache --apply   # 只发布缓存里已合并好的集（见 §3）
+cargo run --release -p evmedia-publish -- export-missing                      # dry run：列出「平台缺、本地也没有」的集
+cargo run --release -p evmedia-publish -- export-missing --apply              # 真下载
+cargo run --release -p evmedia-publish -- export-missing --from-cache --apply # 只发布缓存里已合并好的集（见 §3）
 ```
 
 ---
@@ -71,11 +71,11 @@ esbuild 7，共 241 集）在 `work/` 里有完整的 `lesson.ts`，`out/` 里�
 # work/<course>-<file>/lesson.ts 存在 且 out/<...>/<标题>.mp4 不存在  →  可发布
 ```
 
-`export_missing.py --from-cache` 就是这么筛的。发布一门课之后别忘了给它**建表**：
-`clean_work.R2_BY_COLLECTION`（R2 前缀）+ `BILI_BY_COLLECTION`（稿件 id，没有就先写 `[]`）
-+ `bili_upload.COLLECTIONS`（标题与标签），否则新成片会一直躺在 `out/` 里没人传。
+`evmedia-publish export-missing --from-cache` 就是这么筛的。发布一门课之后别忘了给它**建表**：
+`crates/evmedia-publish-core/src/collections/tables.rs` 的 `R2_BY_COLLECTION` + `BILI_BY_COLLECTION`
+与 `collections/tags.rs` 的 `BILI_TAGS`，否则新成片会一直躺在 `out/` 里没人传。
 
-`clean_work.py --apply` 会删掉「双平台已核验」的 `work/` 目录；**没核验过的绝不碰**，
+`evmedia-publish clean-work --apply` 会删掉「双平台已核验」的 `work/` 目录；**没核验过的绝不碰**，
 因为那正是上面这批课的来源。一次实测释放 29.89 GB。
 
 ---
@@ -92,9 +92,9 @@ file_id 982963   标题 "35. [测试体系]单元测试.mp4.mp4"
 **每轮上传都补一个分P**（实测长到 3 条，见
 `.scratch/bilibili-upload/issues/02-delete-the-duplicate-unit-test-parts.md`）。
 
-两个 `norm()`（`tools/bili_upload.py`、`tools/courses_json.py`）现在都剥离**重复**扩展名；
-`export_missing.py` 写出文件时也把重复扩展名收成一个。
-**新写任何和分P/对象名比较的代码，都要用同样的规则。**
+`crates/evmedia-publish-core/src/norm.rs` 的 `norm()` 与 `strip_media_extensions()` 现在统一剥离**重复**扩展名；
+`evmedia-publish export-missing` 规划输出文件名时也把重复扩展名收成一个。
+**新写任何和分P/对象名比较的代码，都要复用 `evmedia_publish_core::norm`。**
 
 ---
 

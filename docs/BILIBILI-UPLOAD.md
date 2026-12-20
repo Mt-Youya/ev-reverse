@@ -5,7 +5,7 @@
 
 一句话：
 
-> **合集用 `tools/bili_upload.py`（底层 biliup CLI），一条合集 = 一条多分P稿件；
+> **合集用 `evmedia-publish bili-upload`（底层 biliup CLI），一条合集 = 一条多分P稿件；
 > 水印必须显式关；分P 顺序 = 投递顺序；创作中心的批量投稿页不是干这个的。**
 
 ---
@@ -14,10 +14,11 @@
 
 | 情形 | 用什么 | 关键点 |
 | --- | --- | --- |
-| 把一个合集投成**一条多分P稿件** | `bili_upload.py --only <子串> --apply` | 稿件标题 = 导出目录名 |
-| 给**已有**稿件补几集 | 同上，脚本自己识别并走 `biliup append --vid` | 它按分P 标题算缺哪几集，不按文件数 |
-| 删掉自己的一条稿件 | `tools/delete_submission.py <BV> --apply` | 旧 endpoint 已 404，见 §5.4 |
-| 投稿后对账（两边都传了吗） | `tools/verify_and_delete.py` | 逐文件核对 R2 内容哈希 + B站 标题时长 |
+| 把一个合集投成**一条多分P稿件** | `evmedia-publish bili-upload --only <子串> --apply` | 稿件标题 = 导出目录名，强制 `--is-only-self 1` 与 `watermark.state=0` |
+| 给**已有**稿件补几集 | 同上，命令自己识别并走 `biliup append --vid` | 按归一化分P 标题算缺哪几集，不按文件数 |
+| 检查重复分P / 同名撞名 | `evmedia-publish bili-check-duplicates` | 同标题同时长报真重复，不同时长标为 title collision |
+| 排查未映射课程孤儿稿件 | `evmedia-publish bili-find-orphans --check-parts` | 走 10 分钟缓存 `build/bili-listing.txt` |
+| 投稿后对账（两边都传了吗） | `evmedia-publish verify-delete [--apply]` | 逐文件核对 R2 内容哈希 + B站 标题时长 |
 | **❌ 在创作中心页面上传** | 不要 | 见 §3.1，它是「每个视频一条独立稿件」 |
 
 ---
@@ -31,7 +32,7 @@
 - [ ] **顺序对**：dry run 打印的顺序 == 课程顺序？（§3.3 的中文排序陷阱）
 - [ ] **封面在**：`verify_fresh/out/<合集>/封面/<合集名>-合集封面-16x9.png` 存在？
       （dry run 会打印 `cover=yes/NO`）
-- [ ] **标签定了**：`tools/bili_upload.py` 的 `COLLECTIONS` 里有这个合集？
+- [ ] **标签定了**：`crates/evmedia-publish-core/src/collections/tags.rs` 的 `BILI_TAGS` 里有这个合集？
 - [ ] **水印参数带了**：`WATERMARK_OFF` 在 upload 和 append **两条分支**上都有？（§3.2）
 - [ ] **dry run 过了**：先不带 `--apply` 跑一遍，确认是 `new 稿件` 还是 `append to BVxxx`
 - [ ] **分区对**：`tid 208`（科技数码 → 计算机技术）
@@ -64,7 +65,7 @@ B站 **默认给稿件加水印**（左上角「bilibili + 昵称」）。这是
 --extra-fields '{"watermark":{"state":0}}'
 ```
 
-`tools/bili_upload.py` 里是 `WATERMARK_OFF`，**upload 和 append 两条分支都要带**。
+`crates/evmedia-publish-core/src/collections/tags.rs` 定义了 `WATERMARK_OFF`，`build_biliup_args` 在 **upload 和 append 两条分支**上都会自动携带。
 
 > ⚠️ **但 append 带这个参数也去不掉水印 —— 水印是「稿件级」的设置，只在稿件创建那一刻定下来。**
 >
@@ -144,14 +145,14 @@ B站 **按分P 到达顺序**排列，不做任何重排。所以本地文件的
 → 章节顺序变成 第一 / 第三 / 第二 / 第五 / 第四
 ```
 
-`tools/bili_upload.py` 用 `chapter_index()` 解析 `第X章` 的汉字数字，先按章号再按文件名排。
+`crates/evmedia-publish-core/src/norm.rs` 用 `chapter_index()` 解析 `第X章` 的汉字（1..=99）与阿拉伯数字（1..=999），先按章号再按文件名排。
 **加新合集时确认 dry run 打印的顺序就是课程顺序**（清单里第 2 项）。
 
 > **而且这个错误无法事后补救**：B站 的分P 只能靠页面上拖拽重排，而那个页面不吃合成点击（§5.3）。
 > 错了就只能删了重传。**投之前核对顺序，比投完再修便宜一个数量级。**
 
 ### 3.4 封面：固定路径 + 出图断供时的兜底
-`tools/bili_upload.py` 按约定找封面，不在就 `cover=NO`：
+`evmedia-publish bili-upload` 按约定找封面，不在就 `cover=NO`：
 
 ```
 verify_fresh/out/<合集>/封面/<合集名>-合集封面-16x9.png
@@ -197,7 +198,7 @@ verify_fresh/out/<合集>/封面/<合集名>-合集封面-16x9.png
 
 三条应对：
 
-1. 跑 `python tools/check_bili_duplicates.py`：它按**标题 + 时长**区分
+1. 跑 `cargo run --release -p evmedia-publish -- bili-check-duplicates`：它按**标题 + 时长**区分
    「真的重复追加」（`工程管理实战` 的 3×2281 秒）和「无害的同名课时」（时长不同），
    并把后者标成 title collision；
 2. 某条合集出现同名课时时，把它当成**需要人工核对**的情况（比对 `biliup show` 的时长与
@@ -246,9 +247,8 @@ verify_fresh/out/<合集>/封面/<合集名>-合集封面-16x9.png
   1. **等几分钟到几十分钟**，别重试风暴；R2 上传与导出不受影响，只有 B站 侧暂停；
   2. **绝不要把「列表为空」当成「账号没有稿件」**：`bili_upload.archive_index` 以前会这么理解，
      那会让每个有本地文件的合集都去**新建稿件**（一次风控 = 几十条重复稿件）。
-     现在 `bili_upload` / `sync_bili_ids` / `find_orphan_archives` 都通过
-     **`tools/bili_listing.py`** 取列表：它**一次取、缓存 10 分钟**（`build/bili-listing.txt`），
-     拿不到新数据时用上次的缓存并打印提示，连缓存都没有就**直接报错拒绝运行**；
+     现在 `evmedia-publish` 的 `BiliClient::fetch_listing_cached` 统一提供 10 分钟缓存（`build/bili-listing.txt`），
+     拿不到新数据时按需回退旧缓存，空输出或 HTTP 412 一律返回显式错误拒绝运行；
   3. 核验脚本一轮里**不要重复调用** `list`：写新脚本时直接用 `bili_listing.entries()`，
      它会自动命中缓存（实测 494 个稿件：首次 8 秒，命中缓存 0.00 秒）。
 
@@ -339,12 +339,12 @@ powershell -ExecutionPolicy Bypass -File tools\covers\deliver.ps1
 Get-ChildItem 'verify_fresh\out\前端架构课程\前端工具链\封面'
 
 # ---- 2. 确认顺序（这一步错了事后修不了）----
-& $py tools\bili_upload.py --only 工具链
+cargo run --release -p evmedia-publish -- bili-upload --only 工具链
 #    dry run 会打印：文件数 / 大小 / new 稿件 还是 append to BVxxx / cover=yes|NO
 #    把打印顺序和课程目录顺序对一遍（第一章 → 第二章 → … → 第五章）
 
 # ---- 3. 真投 ----
-& $py tools\bili_upload.py --only 工具链 --apply
+cargo run --release -p evmedia-publish -- bili-upload --only 工具链 --apply
 
 # ---- 4. 验收（三项都要看，别只看第一项）----
 $biliup = "$env:USERPROFILE\.biliup\bin\biliup.exe"

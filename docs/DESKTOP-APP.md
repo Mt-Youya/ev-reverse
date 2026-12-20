@@ -31,31 +31,19 @@ Concurrency has two levels and both are yours to set:
 
 Measured on a 12-lesson fixture, three workers finish in 0.71 s where one takes 1.73 s.
 
-## The session, in one click
+## The session file
 
 A segment key is `MD5_hex(tk + filename + "20220507")` and all three inputs come from the API, so
-an export needs a bearer token and the catalog's dynamic keys — a short-lived credential that
-exists inside the running player.
+an export needs a bearer token and the catalog's dynamic keys — a short-lived credential stored in
+`session.json`.
 
-The window does not ask where that credential is. **自动获取** finds the player by its window,
-runs `tools/parser-tools/probe_catalog_constants.py` against it, writes `<export root>/session.json`
-and reads the file back through the same validator a hand-picked one would go through. The probe
-is not reimplemented: it holds the byte offsets, checked against a known `EVPlayer2.exe`, and
-duplicating that would duplicate the part most likely to be wrong.
+Python/Frida injection probes have been removed from the repository. Place a valid `session.json`
+at `<export root>/session.json` (or pick one with **设置 → 会话凭证 → 选择…**), then click
+**校验会话** to inspect its required fields (`token`, `data_key`, `sign_secret`) before starting a
+batch.
 
-Two things it needs, both reported in plain language when missing:
-
-- a Python with `frida` — `pip install frida`; `EVMEDIA_PYTHON` overrides which interpreter is used;
-- a logged-in EVPlayer2, with a window. `EVMEDIA_PROBE` overrides where the probe script is found.
-
-Attaching is not always instantaneous, so a `PermissionDeniedError` from Frida is retried before it
-becomes a message. That retry covers "busy for a moment" — but **not the cause seen on this machine**
-(2026-09-24): `PermissionDeniedError: unable to access process … from the current user account` also
-comes back, permanently, whenever the probe runs at a lower integrity level than the player.
-`EVPlayer2.exe` declares `requireAdministrator`, so the player is always elevated, and the window has
-to be elevated too for 自动获取 to work at all. No amount of retrying fixes that; the CLI equivalent
-is `tools/refresh_session.py`, which says so instead of retrying (measured: the same probe attaches to
-a medium-integrity process fine, and is refused by the elevated player every time).
+> Historical note: `EVPlayer2.exe` declares `requireAdministrator`, so any third-party process
+> inspection or probing against a running player requires the same elevated integrity level.
 
 ## Files it writes, and where
 

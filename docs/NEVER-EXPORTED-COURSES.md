@@ -9,7 +9,7 @@
 
 ## 1. 为什么它们现在传不了
 
-`tools/export_missing.py` 规划「要导出哪些课时」时，依据是 `courses.json` 里每个课时的
+`evmedia-publish export-missing` 规划「要导出哪些课时」时，依据是 `courses.json` 里每个课时的
 `local / r2 / bilibili` 三态：
 
 * `local=false` 且 `r2=false`（或 `bilibili=false`）→ 会规划导出；
@@ -24,18 +24,18 @@
 
 1. **定 R2 前缀**：沿用 `videos/<分类>/<主题>/duyi-edu/`（下表是建议值，分类按内容而不是按课程
    所属的售课目录——`NestJS` 这门「前端架构课程」就住在 `videos/backend/nodejs/`）。
-   写进 `tools/clean_work.py` 的 `R2_BY_COLLECTION`。
+   写进 `crates/evmedia-publish-core/src/collections/tables.rs` 的 `R2_BY_COLLECTION` 与 `BILI_BY_COLLECTION`。
 2. **生成封面**：往 `tools/covers/cards.json` 加一张卡（标题、英文副题、标签、集数、时长、画面描述），
    然后 `node tools/covers/render.mjs <key>` + `tools/covers/deliver.ps1`。
-3. **登记 B站 合集**：在 `tools/bili_upload.py` 的 `COLLECTIONS` 加一行（合集路径 + 5 个标签），
-   稿件由看门狗在下一轮 pass **自动创建**（带 `watermark.state=0`，无水印）。
+3. **登记 B站 合集**：在 `crates/evmedia-publish-core/src/collections/tags.rs` 的 `BILI_TAGS` 加一行（合集路径 + 5 个标签），
+   稿件由看门狗在下一轮 pass **自动创建**（带 `watermark.state=0` 与 `--is-only-self 1`，无水印且私密）。
 
-做完这三步，`courses.json` 会把它们标成 `r2=false`，于是 `export_missing.py` 就能规划导出：
+做完这三步，`courses.json` 会把它们标成 `r2=false`，于是 `evmedia-publish export-missing` 就能规划导出：
 
 ```powershell
-python tools/export_missing.py --only <课程名子串>            # dry run，看要导多少
-python tools/export_missing.py --only <课程名子串> --apply    # 逐集下载
-python tools/watch_and_upload.py --loop-minutes 20            # 之后交给看门狗：发布→上传→清理
+cargo run --release -p evmedia-publish -- export-missing --only <课程名子串>            # dry run，看要导多少
+cargo run --release -p evmedia-publish -- export-missing --only <课程名子串> --apply    # 逐集下载
+cargo run --release -p evmedia-publish -- watch --loop-minutes 20                       # 之后交给看门狗：上传→清理
 ```
 
 导出是**逐集串行**的，实测每集约 2–4 分钟（时长越长越慢）；807 集约需 **2–3 天**机器时间，

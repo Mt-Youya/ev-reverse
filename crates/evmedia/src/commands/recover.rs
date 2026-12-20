@@ -68,8 +68,7 @@ pub(crate) fn run(args: RecoverArgs, reporter: &Reporter) -> Result<()> {
         reporter.info(
             "Nothing was recoverable. The player computes a segment's key only while it decrypts \
              that segment for playback, and it downloads without ever computing one -- so the \
-             lesson has to be played, or swept with --sweep, before any key exists to read."
-                .to_string(),
+             lesson has to be played, or swept with --sweep, before any key exists to read.",
         );
         return Ok(());
     }

@@ -165,19 +165,13 @@ function paintEnvironment() {
       pill.className = "chip chip-bad";
       pill.textContent = "会话异常";
     }
-  } else if (environment.playerRunning) {
-    hint.className = "hint";
-    hint.textContent = "还没有会话：点“自动获取会话”，从正在运行的 EVPlayer2 里读一份";
-    if (pill) {
-      pill.className = "chip chip-warn";
-      pill.textContent = "待获取会话";
-    }
   } else {
     hint.className = "hint";
-    hint.textContent = "还没有会话：先打开 EVPlayer2 并登录，再点“自动获取会话”";
+    hint.textContent =
+      "还没有会话：请将有效的 session.json 放到导出目录或在「设置」中选择文件，然后点“校验会话”";
     if (pill) {
       pill.className = "chip chip-warn";
-      pill.textContent = "未连接播放器";
+      pill.textContent = "未配置会话";
     }
   }
   if (!environment.mediaTools) {
@@ -214,31 +208,27 @@ function setSettingsOpen(open) {
   toggle.setAttribute("aria-expanded", String(open));
 }
 
-// Read the session out of the running player, in one click. This is the step that used to be "go
-// find the file the probe wrote"; the probe is still what reads it, but nothing about where it lives
-// is the user's problem any more.
+// Validate the configured session.json (or `<export_root>/session.json`).
 async function sniffSession({ quiet = false } = {}) {
   const button = el("sniff");
   const settings = readSettings();
-  if (!settings.root) {
+  if (!settings.session && !settings.root) {
     setSettingsOpen(true);
-    return fail("先选择导出目录，会话文件会写在它下面");
+    return fail("先选择导出目录，或在「设置」中指定 session.json 路径");
   }
   button.disabled = true;
-  setButtonLabel(button, "读取中…");
-  if (!quiet) say("正在从 EVPlayer2 读取会话；播放器需要已经登录", "warn");
+  setButtonLabel(button, "校验中…");
+  if (!quiet) say("正在校验本地 session.json 会话文件", "warn");
   try {
     const sniffed = await invoke("sniff_session", { settings });
-    // The window now knows exactly where the session is, so it stops guessing.
     el("session").value = sniffed.path;
     await saveSettings();
     await checkEnvironment();
     if (!sniffed.fields.length) {
-      say(`会话已写入 ${sniffed.path}，但字段不完整；请确认播放器已经登录`, "bad");
+      say(`会话文件 ${sniffed.path} 字段不完整；请检查 session.json 内容`, "bad");
     } else {
       say(
-        `会话已写入 ${sniffed.path}（进程 ${sniffed.pid}，${sniffed.fields.join("、")}，` +
-          `${sniffed.seconds.toFixed(1)} 秒）`,
+        `会话已就绪：${sniffed.path}（${sniffed.fields.join("、")}，${sniffed.seconds.toFixed(1)} 秒）`,
         "ok"
       );
     }
@@ -246,7 +236,7 @@ async function sniffSession({ quiet = false } = {}) {
     fail(error);
   } finally {
     button.disabled = false;
-    setButtonLabel(button, "自动获取会话");
+    setButtonLabel(button, "校验会话");
     syncButtons();
   }
 }
@@ -261,7 +251,7 @@ async function refreshCatalog() {
   // The path the backend resolved, not the text box: an empty box means "the session the app wrote
   // beside the export root", and the CLI needs the real path.
   const session = state.environment?.session?.path;
-  if (!session) return fail("还没有会话文件：点“自动获取”");
+  if (!session) return fail("还没有会话文件：请在「设置」中选择 session.json 后点“校验会话”");
   await invoke("log_note", { message: `refresh requested: account=${settings.account}` }).catch(() => {});
 
   el("refresh").disabled = true;

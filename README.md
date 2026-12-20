@@ -3,21 +3,22 @@
 Turns a lesson in the Chinese course-video player **EVPlayer2** into a playable file.
 
 图形界面：`cargo build --release -p evmedia-gui` 后双击 `target/release/evmedia-gui.exe`。
-选导出目录 → 点「自动获取」（从正在运行的 EVPlayer2 里直接读会话，不用找文件）→ 刷新目录 →
+选导出目录 → 在导出目录放入或在「设置」中选择 `session.json` 后点「校验会话」→ 刷新目录 →
 勾选课程 → 开始导出。批量、并发、断点续传都在窗口里，见
 [桌面端说明](docs/DESKTOP-APP.md)。
 
-播放后自动导出完整 MP4/MKV：双击 `tools/自动导出整课.cmd`，或运行
-`python -u tools/export_video.py --cache D:\EVPlayer2_download`，然后在播放器打开课程。
-工具从完整 VOD 清单独立下载所有分段，不需要播放到结尾。用法与完整性校验见
-[整课导出说明](docs/FULL-VIDEO-EXPORT.md)。
+CLI 整课导出与发布：运行 `evmedia export-evs` / `evmedia export-video` 导出完整 MP4/MKV；
+R2 分片并发上传、B 站私密无水印投稿、双平台核验清理与 React 进度看板均由 `evmedia-publish`
+提供，见 [整课导出说明](docs/FULL-VIDEO-EXPORT.md)、[R2 上传指南](docs/R2-UPLOAD.md) 与
+[B 站投稿手册](docs/BILIBILI-UPLOAD.md)。
 
-Two binaries ship from one workspace:
+Three product binaries ship from one 9-crate five-layer workspace:
 
 | | |
 |---|---|
-| `evmedia` | the CLI — the product |
+| `evmedia` | the main CLI — catalog, EVS/VOD export, live key harvest & recovery |
 | `evmedia-gui` | a desktop window whose every interaction is an `evmedia` CLI invocation |
+| `evmedia-publish` | R2/Bilibili publishing CLI, dual-platform verifier, watchdog, and live progress server (`web/dist`) |
 
 `evmedia-gui` does not link the engine. It shells out to `evmedia.exe` — one child process per
 lesson, N at a time — and every number on screen came out of that process's own JSON event stream.
@@ -74,19 +75,22 @@ not a kill, so a stopped lesson merges what it has and resumes next time.
 
 ```
 crates/
-  evmedia-contract/   argv + event schema + exit codes; the only thing the GUI shares
-  evmedia-core/       catalog, download, decode, crypto, harvest loop — no Windows API at all
-  evmedia-win/        process memory scanning, key derivation, playhead control
-  evmedia/            the CLI
-  evmedia-gui/        the desktop window (Tauri + static frontend, no bundler)
-    src/              catalog, plan, job, queue, protocol, server, sniff, session, refresh, log
-    dist/             the view: plain HTML/CSS/JS, three files sharing top-level state
-    examples/         make_fixture and batch_run: the batch path without a window
-tools/                Python reverse-engineering helpers, the session probe, the GUI driver
-docs/                 architecture, the CLI contract, and the desktop window
+  evmedia-contract/     L1: argv + event schema + exit codes; the only crate the GUI shares
+  evmedia-codec/        L1: pure sans-I/O crypto, EVS, keyscan, paths, and VOD parsers
+  evmedia-core/         L2: portable catalog, download, decode, harvest, and media pipelines
+  evmedia-publish-core/ L2: portable R2 SigV4/multipart, Bilibili upload/audit, gap & verify engine
+  evmedia-win/          L3: Windows-only process memory scanning, key recovery, playhead control
+  evmedia/              L4: main CLI facade (`default-members = ["crates/evmedia"]`)
+  evmedia-gui/          L4: Tauri desktop window + static frontend (never links core/codec/win)
+  evmedia-publish/      L4: publishing CLI, upload watchdog, and live progress HTTP server
+  xtask/                L5: zero-dependency workspace quality gate (`cargo xtask check|budget`)
+web/                    Vite + React upload progress dashboard served by `evmedia-publish serve`
+tools/                  PowerShell packaging/verification scripts, EVC decoder build, cover cards
+docs/                   architecture, CLI contract, desktop app, export and publishing playbooks
 ```
 
-No source file exceeds 500 lines, and `cargo test` fails if that changes.
+Every `.rs` file stays within the 420-line comfortable ceiling (500-line hard cap), enforced by
+`cargo xtask check` and `cargo xtask budget`.
 
 ## Tests
 

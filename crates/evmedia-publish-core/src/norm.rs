@@ -22,6 +22,22 @@ pub fn norm(title: &str) -> String {
     s
 }
 
+/// Strip repeated trailing media extensions (`.mp4`, `.mkv`, `.ts`, case-insensitive) while
+/// preserving interior whitespace for constructing clean output filenames.
+pub fn strip_media_extensions(title: &str) -> String {
+    let mut s = title.trim().to_string();
+    loop {
+        let lower = s.to_ascii_lowercase();
+        if let Some(ext) = VIDEO_EXTENSIONS.iter().find(|ext| lower.ends_with(*ext)) {
+            s.truncate(s.len() - ext.len());
+            s = s.trim_end().to_string();
+        } else {
+            break;
+        }
+    }
+    s
+}
+
 /// Normalize a collection or folder name the same way Windows-safe disk paths and tables spell it.
 ///
 /// Replaces `< > : " / \ | ? *` with `_` so catalog titles like `项目:LangGraph实现AI漫剧` resolve

@@ -1,170 +1,19 @@
-//! Subcommand handlers for the `evmedia-publish` CLI.
+//! Dual-platform verification/deletion, scratch cleanup, and four-bucket gap reporting.
 
-use anyhow::{bail, Context, Result};
+use super::r2::r2_client;
+use anyhow::{Context, Result};
 use evmedia_publish::bili::BiliClient;
-use evmedia_publish::collections::{
-    active_bvs, r2_prefix, resolve_collection, BILI_BY_COLLECTION, R2_BY_COLLECTION,
-};
+use evmedia_publish::collections::{active_bvs, r2_prefix, resolve_collection, R2_BY_COLLECTION};
+use evmedia_publish::gaps::{analyze_gaps, load_courses_document, render_gaps_markdown};
 use evmedia_publish::norm::norm;
-use evmedia_publish::r2::{verify_file_etag, R2Client, R2Config, DEFAULT_PART_SIZE};
 use evmedia_publish::verify::{
-    bili_duration_matches, collect_local_videos, probe_duration_ffprobe, safe_delete_files,
-    verify_collection, DURATION_TOLERANCE_SECS,
+    bili_duration_matches, probe_duration_ffprobe, safe_delete_files, verify_collection,
+    DURATION_TOLERANCE_SECS,
 };
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
-
-fn r2_client(bucket: Option<String>, concurrency: Option<usize>) -> Result<R2Client> {
-    let mut cfg = R2Config::from_env()?;
-    if let Some(b) = bucket {
-        cfg.bucket = b;
-    }
-    if let Some(c) = concurrency {
-        cfg.max_concurrency = c.max(1);
-    }
-    R2Client::new(cfg)
-}
-
-pub async fn r2_status(prefix: &str, bucket: Option<String>) -> Result<()> {
-    let objs = r2_client(bucket, None)?.list_objects(prefix).await?;
-    let gb = objs.iter().map(|o| o.size).sum::<u64>() as f64 / (1024.0 * 1024.0 * 1024.0);
-    println!("prefix={prefix} objects={} total={gb:.2} GB", objs.len());
-    Ok(())
-}
-
-pub async fn r2_upload(
-    local: &Path,
-    prefix: &str,
-    bucket: Option<String>,
-    only: Option<&str>,
-    concurrency: usize,
-    apply: bool,
-) -> Result<()> {
-    let prefix = if prefix.ends_with('/') {
-        prefix.to_string()
-    } else {
-        format!("{prefix}/")
-    };
-    let client = r2_client(bucket, Some(concurrency))?;
-    let remote: HashMap<String, (u64, String)> = client
-        .list_objects(&prefix)
-        .await?
-        .into_iter()
-        .map(|o| (o.key, (o.size, o.etag)))
-        .collect();
-
-    let mut files = collect_local_videos(local);
-    if let Some(sub) = only {
-        files.retain(|p| {
-            p.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.contains(sub))
-        });
-    }
-    let (mut todo, mut skipped) = (Vec::new(), 0usize);
-    for path in files {
-        let rel = path.strip_prefix(local).unwrap_or(&path);
-        let rel_posix = rel
-            .components()
-            .map(|c| c.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("/");
-        let key = format!("{prefix}{rel_posix}");
-        if let Some((sz, etag)) = remote.get(&key) {
-            if matches!(
-                verify_file_etag(&path, *sz, etag, DEFAULT_PART_SIZE),
-                Ok(true)
-            ) {
-                skipped += 1;
-                continue;
-            }
-        }
-        todo.push((path, key));
-    }
-
-    println!("skip={skipped} upload={}", todo.len());
-    if !apply {
-        for (_, key) in &todo {
-            println!("  + {key}");
-        }
-        println!("dry run: pass --apply to upload");
-        return Ok(());
-    }
-    for (path, key) in todo {
-        match tokio::fs::read(&path).await {
-            Ok(bytes) => println!(
-                "  uploaded {key} (etag={})",
-                client.put_object(&key, bytes).await?
-            ),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                println!("  GONE {key}: removed concurrently")
-            }
-            Err(e) => return Err(e).with_context(|| format!("failed to read {}", path.display())),
-        }
-    }
-    Ok(())
-}
-
-pub async fn r2_move(
-    src_prefix: &str,
-    dst_prefix: &str,
-    bucket: Option<String>,
-    apply: bool,
-) -> Result<()> {
-    let client = r2_client(bucket, None)?;
-    let objs = client.list_objects(src_prefix).await?;
-    println!("found {} object(s) under {src_prefix}", objs.len());
-    if !apply {
-        for obj in &objs {
-            println!(
-                "  {} -> {dst_prefix}{}",
-                obj.key,
-                obj.key.trim_start_matches(src_prefix)
-            );
-        }
-        println!("dry run: pass --apply to move");
-        return Ok(());
-    }
-    for obj in objs {
-        let dst = format!("{dst_prefix}{}", obj.key.trim_start_matches(src_prefix));
-        client.copy_object(&obj.key, &dst).await?;
-        let Some(head) = client.head_object(&dst).await? else {
-            bail!("copied object missing on head verification: {dst}");
-        };
-        if head.size != obj.size {
-            bail!(
-                "size mismatch after copy for {dst}: {} != {}",
-                head.size,
-                obj.size
-            );
-        }
-        client.delete_object(&obj.key).await?;
-        println!("  moved {} -> {dst}", obj.key);
-    }
-    Ok(())
-}
-
-pub fn bili_status(filter: Option<&str>) -> Result<()> {
-    let bili = BiliClient::from_env_or_default();
-    for &(coll, _) in BILI_BY_COLLECTION {
-        if filter.is_some_and(|sub| !coll.contains(sub)) {
-            continue;
-        }
-        let bvs = active_bvs(coll);
-        let mut total_parts = 0usize;
-        for bv in &bvs {
-            total_parts += bili
-                .bili_parts(bv)?
-                .values()
-                .map(|v| v.len().max(1))
-                .sum::<usize>();
-        }
-        println!("{coll:<46} bvs={bvs:?} parts={total_parts}");
-    }
-    Ok(())
-}
 
 pub async fn verify_delete(out_dir: &Path, filter: Option<&str>, apply: bool) -> Result<()> {
     let (r2, bili) = (r2_client(None, None)?, BiliClient::from_env_or_default());
@@ -220,7 +69,7 @@ pub async fn verify_delete(out_dir: &Path, filter: Option<&str>, apply: bool) ->
     let (deleted, freed, gone) = safe_delete_files(&all_removable);
     println!(
         "deleted={deleted} gone={gone} freed={:.2} GB",
-        freed as f64 / (1024.0 * 1024.0 * 1024.0)
+        freed as f64 / 1_073_741_824.0
     );
     Ok(())
 }
@@ -319,6 +168,43 @@ pub async fn clean_work(
         let _ = std::fs::remove_dir_all(dir);
     }
     println!("removed {} scratch dir(s)", deletable.len());
+    Ok(())
+}
+
+pub fn upload_gaps(
+    courses_path: &Path,
+    as_json: bool,
+    limit: usize,
+    markdown_out: Option<&Path>,
+) -> Result<()> {
+    let doc = load_courses_document(courses_path)?;
+    let summary = analyze_gaps(&doc, limit);
+    if let Some(out) = markdown_out {
+        std::fs::write(out, render_gaps_markdown(&summary))?;
+        println!("wrote {}", out.display());
+        return Ok(());
+    }
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&summary)?);
+        return Ok(());
+    }
+    println!(
+        "courses={} episodes={} both={} r2={} bili={} local={}",
+        summary.courses,
+        summary.episodes,
+        summary.both,
+        summary.r2_done,
+        summary.bili_done,
+        summary.local_done
+    );
+    println!(
+        "uploadable: r2={} courses, bili={} courses | needs_export: r2={}, bili={} | never_uploaded={}",
+        summary.uploadable_r2.len(),
+        summary.uploadable_bili.len(),
+        summary.needs_export_r2.len(),
+        summary.needs_export_bili.len(),
+        summary.never_uploaded.len()
+    );
     Ok(())
 }
 

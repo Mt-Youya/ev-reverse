@@ -14,13 +14,13 @@ description: evmedia 九包扁平 Cargo Workspace 的五层单向依赖架构、
    - `crates/evmedia-codec`（`evmedia-codec`）：纯 Sans-I/O 密码学与格式内核，承载 `crypto.rs`、`evs.rs`、`keyscan.rs`、`paths.rs`、`vod.rs`。禁止依赖 `tokio`、`reqwest`、`windows-sys`、`tauri` 或其他内部 crate。
 2. **第 2 层 — 可移植领域运行时层（单向依赖第 1 层，零 Windows API、零窗口依赖）**：
    - `crates/evmedia-core`（`evmedia-core`）：单向依赖 `evmedia-contract` 与 `evmedia-codec`，承载可移植采集与媒体管线：`catalog/{mod,api,remote}.rs`、`evc/{mod,slots}.rs`、`harvest/{mod,fetch,grab,seek}.rs`、`media/{mod,mux,remux}.rs`、`api.rs`、`decode.rs`、`download.rs`、`full_export.rs`、`playlist.rs`、`segment_queue.rs`、`verified_media.rs`、`vod.rs`。
-   - `crates/evmedia-publish-core`（`evmedia-publish-core`）：可移植发布与双平台核验引擎，承载 `bili.rs`、`collections.rs`、`norm.rs`、`r2.rs`、`verify.rs`。零 CLI 解析、零 HTTP 服务端依赖。
+   - `crates/evmedia-publish-core`（`evmedia-publish-core`）：可移植发布与双平台核验引擎，承载 `bili/{mod,upload,audit}.rs`、`collections/{mod,tables,tags}.rs`、`gaps/{mod,export_plan}.rs`、`norm.rs`、`r2/{mod,etag,multipart,sigv4}.rs`、`verify.rs`。零 CLI 解析、零 HTTP 服务端依赖。
 3. **第 3 层 — 平台适配层（单向依赖第 1 & 第 2 层，平台门控隔离）**：
    - `crates/evmedia-win`（`evmedia-win`）：Windows 实时采集源（`capture.rs`、`playhead.rs`、`process.rs`、`scan.rs`、`source.rs`、`sweep.rs`）。crate 根部使用 `#![cfg(windows)]`，所有依赖均挂在 `[target.'cfg(windows)'.dependencies]` 下，确保非 Windows 平台零告警编译。
 4. **第 4 层 — 应用门面与服务层（彼此零横向依赖）**：
    - `crates/evmedia`（`evmedia`）：主 CLI 门面，命令按子目录组织在 `commands/{mod,batch,fetch,recover}.rs`（并含 `bin/descriptor_probe.rs`）。根清单保持 `default-members = ["crates/evmedia"]`，确保默认 `cargo build --release` 只构建 CLI。
    - `crates/evmedia-gui`（`evmedia-gui`）：Tauri 桌面壳，链接期仅允许依赖 `evmedia-contract`、`tauri`、`rfd` 等壳层依赖，严禁链接 `evmedia-core`、`evmedia-win`、`evmedia-codec`、`evmedia-publish-core`。
-   - `crates/evmedia-publish`（`evmedia-publish`）：发布 CLI 与本地进度 HTTP 服务门面（`server.rs` + `main.rs`），单向依赖 `evmedia-publish-core`。
+   - `crates/evmedia-publish`（`evmedia-publish`）：发布 CLI 与本地进度 HTTP 服务门面（`commands/{mod,bili,ops,r2,watch}.rs` + `server/{mod,control,sampler,schema}.rs` + `main.rs`），单向依赖 `evmedia-publish-core`。
 5. **第 5 层 — 工程门禁工具层**：
    - `crates/xtask`（`xtask`）：零外部依赖的工作区质量门禁 CLI（通过 `.cargo/config.toml` 别名执行 `cargo xtask check|fmt|clippy|test|budget`）。
 
